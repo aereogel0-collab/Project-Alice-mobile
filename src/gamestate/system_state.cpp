@@ -5355,6 +5355,7 @@ void state::single_game_tick() {
 			break;
 		case 19:
 			ai::update_budget(*this);
+			ai::update_player_logistics(*this);
 			ai::update_stockpile_targets(*this);
 			break;
 		case 20:

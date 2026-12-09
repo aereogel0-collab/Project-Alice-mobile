@@ -1196,3 +1196,6 @@ ledger_ppp_gdp;
 ledger_ppp_gdp_per_capita;
 becomes_from;Scoped becomes from
 becomes_this;Scoped becomes this
+alice_commodity_shortage;Escasez
+alice_commodity_surplus;Excedente
+vanilla_budget_subsidies;Subsidios industriales

@@ -72,8 +72,30 @@ namespace ui {
 
 namespace vbudget {
 inline economy::national_budget::budget_spending_details details(sys::state& state) {
+	// many labels read this every update: recompute only when the day or a budget setting changes
+	static sys::date cached_date{};
+	static dcon::nation_id cached_nation{};
+	static std::array<int8_t, 16> cached_settings{};
+	static economy::national_budget::budget_spending_details cached{};
+	static bool valid = false;
 	auto n = state.local_player_nation;
-	return economy::national_budget::estimate_budget_detailed(state, n, economy::estimate_next_budget(state, n));
+	std::array<int8_t, 16> settings{
+		state.world.nation_get_education_spending(n), state.world.nation_get_military_spending(n),
+		state.world.nation_get_administrative_spending(n), state.world.nation_get_social_spending(n),
+		state.world.nation_get_land_spending(n), state.world.nation_get_naval_spending(n),
+		state.world.nation_get_construction_spending(n), state.world.nation_get_stockpile_spending(n),
+		state.world.nation_get_poor_tax(n), state.world.nation_get_middle_tax(n), state.world.nation_get_rich_tax(n),
+		state.world.nation_get_tariffs_import(n), state.world.nation_get_tariffs_export(n),
+		state.world.nation_get_domestic_investment_spending(n), state.world.nation_get_overseas_spending(n),
+		state.world.nation_get_subsidies_spending(n) };
+	if(!valid || cached_date != state.current_date || cached_nation != n || cached_settings != settings) {
+		cached = economy::national_budget::estimate_budget_detailed(state, n, economy::estimate_next_budget(state, n));
+		cached_date = state.current_date;
+		cached_nation = n;
+		cached_settings = settings;
+		valid = true;
+	}
+	return cached;
 }
 } // namespace vbudget
 
@@ -361,6 +383,7 @@ enum class budget_slider_target : uint8_t {
 	interest,
 	subsidies,
 	gold_income,
+	tariffs_export,
 	//
 	target_count
 };
@@ -618,6 +641,20 @@ public:
 			new_settings.upper_limit = std::clamp(max_tariff, 0, 100);
 			change_settings(state, new_settings);
 		} break;
+		case budget_slider_target::tariffs_export: {
+			auto min_tariff = int32_t(
+					100.0f * state.world.nation_get_modifier_values(state.local_player_nation, sys::national_mod_offsets::min_tariff));
+			auto max_tariff = int32_t(
+					100.0f * state.world.nation_get_modifier_values(state.local_player_nation, sys::national_mod_offsets::max_tariff));
+			max_tariff = std::max(min_tariff, max_tariff);
+			mutable_scrollbar_settings new_settings;
+			new_settings.lower_value = 0;
+			new_settings.upper_value = 100;
+			new_settings.using_limits = true;
+			new_settings.lower_limit = std::clamp(min_tariff, 0, 100);
+			new_settings.upper_limit = std::clamp(max_tariff, 0, 100);
+			change_settings(state, new_settings);
+		} break;
 		case budget_slider_target::domestic_investment:
 		{
 			auto min_domestic_investment = int32_t(
@@ -725,6 +762,15 @@ private:
 			break;
 		case budget_slider_target::overseas:
 			budget_settings.overseas = new_val;
+			break;
+		case budget_slider_target::tariffs_export:
+			budget_settings.tariffs_export = new_val;
+			break;
+		case budget_slider_target::subsidies:
+			budget_settings.subsidies = new_val;
+			break;
+		case budget_slider_target::stockpile_filling:
+			budget_settings.stockpile_spending = new_val;
 			break;
 		default:
 			break;
@@ -1656,8 +1702,7 @@ class domestic_investment_slider : public budget_slider<budget_slider_target::do
 class domestic_investment_estimated_text : public simple_text_element_base {
 public:
 	void on_update(sys::state& state) noexcept override {
-		float value = state.world.nation_get_domestic_investment_spending(state.local_player_nation) / 100.0f;
-		set_text(state, text::format_money(vbudget::details(state).domestic_investments.actual_spending * value * value));
+		set_text(state, text::format_money(vbudget::details(state).domestic_investments.actual_spending));
 	}
 };
 
@@ -1680,8 +1725,41 @@ class overseas_maintenance_slider : public budget_slider<budget_slider_target::o
 class overseas_maintenance_estimated_text : public simple_text_element_base {
 public:
 	void on_update(sys::state& state) noexcept override {
-		float value = state.world.nation_get_overseas_spending(state.local_player_nation) / 100.0f;
-		set_text(state, text::format_money(vbudget::details(state).overseas_penalty.actual_spending * value));
+		set_text(state, text::format_money(vbudget::details(state).overseas_penalty.actual_spending));
+	}
+};
+
+// settings Alice's budget had that the vanilla layout has no slider for
+template<budget_slider_target Target>
+class budget_extra_slider : public budget_slider<Target, slider_scaling::linear, slider_update_type::autoscalerupdate> {
+	int32_t get_true_value(sys::state& state) noexcept override {
+		auto n = state.local_player_nation;
+		if constexpr(Target == budget_slider_target::tariffs_export)
+			return int32_t(state.world.nation_get_tariffs_export(n));
+		else if constexpr(Target == budget_slider_target::subsidies)
+			return int32_t(state.world.nation_get_subsidies_spending(n));
+		else
+			return int32_t(state.world.nation_get_stockpile_spending(n));
+	}
+	tooltip_behavior has_tooltip(sys::state& state) noexcept override {
+		return tooltip_behavior::variable_tooltip;
+	}
+	void update_tooltip(sys::state& state, int32_t x, int32_t y, text::columnar_layout& contents) noexcept override {
+		auto box = text::open_layout_box(contents, 0);
+		text::localised_single_sub_box(state, contents, box, "alice_budget_setting_percent", text::variable_type::perc, text::int_percentage{ get_true_value(state) });
+		text::close_layout_box(contents, box);
+	}
+};
+template<budget_slider_target Target>
+class budget_extra_value_text : public simple_text_element_base {
+public:
+	void on_update(sys::state& state) noexcept override {
+		if constexpr(Target == budget_slider_target::tariffs_export)
+			set_text(state, text::format_money(economy::estimate_tariff_export_income(state, state.local_player_nation)));
+		else if constexpr(Target == budget_slider_target::subsidies)
+			set_text(state, text::format_money(vbudget::details(state).subsidy.actual_spending));
+		else
+			set_text(state, text::format_money(vbudget::details(state).stockpile.actual_spending));
 	}
 };
 
@@ -1757,6 +1835,30 @@ public:
 		{
 			auto elm = make_element_by_type<overseas_maintenance_estimated_text>(state, state.ui_state.defs_by_name.find(state.lookup_key("alice_overseas_maintenance_value"))->second.definition);
 			add_child_to_front(std::move(elm));
+		}
+
+		// export tariffs, subsidies and stockpile spending (Alice settings without a vanilla slider)
+		auto add_extra = [&](std::string_view label_key, std::string_view label_def, std::unique_ptr<element_base> slider, std::unique_ptr<element_base> value, std::string_view value_def) {
+			auto ld = state.ui_state.defs_by_name.find(state.lookup_key(label_def));
+			if(ld == state.ui_state.defs_by_name.end())
+				return;
+			auto lbl = make_element_by_type<simple_text_element_base>(state, ld->second.definition);
+			lbl->set_text(state, text::produce_simple_string(state, label_key));
+			add_child_to_front(std::move(lbl));
+			add_child_to_front(std::move(slider));
+			add_child_to_front(std::move(value));
+		};
+		auto def_of = [&](std::string_view n) { return state.ui_state.defs_by_name.find(state.lookup_key(n)); };
+		if(def_of("alice_tariffs_export_slider") != state.ui_state.defs_by_name.end()) {
+			add_extra("alice_budget_tariffs_export", "alice_tariffs_export_label",
+				make_element_by_type<budget_extra_slider<budget_slider_target::tariffs_export>>(state, def_of("alice_tariffs_export_slider")->second.definition),
+				make_element_by_type<budget_extra_value_text<budget_slider_target::tariffs_export>>(state, def_of("alice_tariffs_export_value")->second.definition), "");
+			add_extra("vanilla_budget_subsidies", "alice_subsidies_label",
+				make_element_by_type<budget_extra_slider<budget_slider_target::subsidies>>(state, def_of("alice_subsidies_slider")->second.definition),
+				make_element_by_type<budget_extra_value_text<budget_slider_target::subsidies>>(state, def_of("alice_subsidies_value")->second.definition), "");
+			add_extra("national_stockpile", "alice_stockpile_spending_label",
+				make_element_by_type<budget_extra_slider<budget_slider_target::stockpile_filling>>(state, def_of("alice_stockpile_spending_slider")->second.definition),
+				make_element_by_type<budget_extra_value_text<budget_slider_target::stockpile_filling>>(state, def_of("alice_stockpile_spending_value")->second.definition), "");
 		}
 
 		set_visible(state, false);

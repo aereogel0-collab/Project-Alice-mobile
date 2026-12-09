@@ -719,6 +719,36 @@ void update_stockpile_targets(sys::state& state) {
 	});
 }
 
+void update_player_logistics(sys::state& state) {
+	for(auto n : state.world.in_nation) {
+		if(!n.get_is_player_controlled() || n.get_owned_province_count() == 0)
+			continue;
+		// same rules the AI uses for its own logistics, except a player at war always gets full supply
+		float land = 0.1f;
+		float naval = (n.get_navy_control().begin() != n.get_navy_control().end()) ? 0.1f : 0.0f;
+		if(n.get_is_at_war()) {
+			land = 1.0f;
+			naval = naval > 0.f ? 1.0f : 0.f;
+		} else if(n.get_ai_is_threatened()) {
+			land *= 3.0f;
+			naval *= 2.0f;
+		} else if(future_rebels_in_nation(state, n) > 0) {
+			land *= 2.5f;
+		}
+		n.set_land_supply_consumption(int8_t(land * 100.0f));
+		n.set_land_reinforcement_consumption(int8_t(land * 100.0f));
+		n.set_naval_supply_consumption(int8_t(naval * 100.0f));
+		n.set_naval_reinforcement_consumption(int8_t(naval * 100.0f));
+		n.set_army_construction_consumption(int8_t(100));
+		n.set_navy_construction_consumption(int8_t(100));
+		n.set_factory_construction_consumption(int8_t(100));
+		n.set_building_construction_consumption(int8_t(100));
+		// units fighting a battle get supplied first
+		n.set_armies_have_supply_prio_in_battle(true);
+		n.set_navies_have_supply_prio_in_battle(true);
+	}
+}
+
 void update_budget(sys::state& state, bool presim) {
 	concurrency::parallel_for(uint32_t(0), state.world.nation_size(), [&](uint32_t i) {
 		dcon::nation_id nid{ dcon::nation_id::value_base_t(i) };

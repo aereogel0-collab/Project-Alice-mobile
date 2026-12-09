@@ -2215,3 +2215,6 @@ refund_explanation;Ratio of desired goods and services which was actually purcha
 expected_import_price;Expected import price
 expected_export_price;Expected export price
 trade_volume_speed_multiplier;Speed mulltiplier
+alice_commodity_shortage;Shortage
+alice_commodity_surplus;Surplus
+vanilla_budget_subsidies;Industrial Subsidies
