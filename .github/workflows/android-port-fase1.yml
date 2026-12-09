@@ -48,7 +48,7 @@ jobs:
         env:
           KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
           RELEASE_TAG: ${{ env.RELEASE_TAG_EFETIVA }}
-          RELEASE_SEM_CHAVE: ${{ inputs.release_sem_chave }}
+          RELEASE_SEM_CHAVE: ${{ inputs.release_sem_chave || github.event_name == 'push' }}
         run: |
           if [ -n "$KEYSTORE_BASE64" ]; then
             printf '%s' "$KEYSTORE_BASE64" | tr -d '\r\n ' | base64 -d > "$RUNNER_TEMP/alice-release.p12"
