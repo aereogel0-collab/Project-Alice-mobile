@@ -191,7 +191,7 @@ inline uint8_t const* deserialize(uint8_t const* ptr_in, ankerl::unordered_dense
 }
 
 constexpr inline uint32_t save_file_version = 45;
-constexpr inline uint32_t scenario_file_version = 140 + save_file_version; // 140: treasury_percentage effect
+constexpr inline uint32_t scenario_file_version = 141 + save_file_version; // 140: treasury_percentage effect, 141: common/event_modifiers folder
 
 struct scenario_header {
 	uint32_t version = scenario_file_version;

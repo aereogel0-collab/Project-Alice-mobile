@@ -2399,6 +2399,20 @@ void state::load_scenario_data(parsers::error_handler& err, sys::year_month_day 
 			err.accumulated_errors += "File common/event_modifiers.txt could not be opened\n";
 		}
 	}
+	// extra event modifiers: every common/event_modifiers/*.txt (lets add-on events ship their own modifiers
+	// without editing the game's event_modifiers.txt)
+	{
+		auto em_dir = open_directory(common, NATIVE("event_modifiers"));
+		for(auto& em_file : list_files(em_dir, NATIVE(".txt"))) {
+			auto opened = open_file(em_file);
+			if(opened) {
+				auto content = view_contents(*opened);
+				err.file_name = simple_fs::native_to_utf8(simple_fs::get_full_name(em_file));
+				parsers::token_generator gen(content.data, content.data + content.file_size);
+				parsers::parse_event_modifiers_file(gen, err, context);
+			}
+		}
+	}
 	// read *.lua, not being able to read the defines isn't fatal per se
 	{
 		// Default vanilla dates used if ones are not defined
