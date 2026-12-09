@@ -80,6 +80,20 @@ public:
 
 class release_nation_button : public button_element_base {
 public:
+	void on_update(sys::state& state) noexcept override {
+		const dcon::national_identity_id niid = retrieve<dcon::national_identity_id>(state, parent);
+		disabled = !nations::can_release_as_vassal(state, state.local_player_nation, niid);
+	}
+	tooltip_behavior has_tooltip(sys::state& state) noexcept override {
+		return tooltip_behavior::variable_tooltip;
+	}
+	void update_tooltip(sys::state& state, int32_t x, int32_t y, text::columnar_layout& contents) noexcept override {
+		if(state.world.nation_get_is_at_war(state.local_player_nation)) {
+			auto box = text::open_layout_box(contents, 0);
+			text::add_to_layout_box(state, contents, box, std::string_view{ "You cannot release nations while at war." }, text::text_color::red);
+			text::close_layout_box(contents, box);
+		}
+	}
 	void button_action(sys::state& state) noexcept override {
 		const dcon::national_identity_id niid = retrieve<dcon::national_identity_id>(state, parent);
 		send(state, parent, release_emplace_wrapper{ state.world.national_identity_get_nation_from_identity_holder(niid) });
@@ -125,10 +139,21 @@ protected:
 public:
 	void on_update(sys::state& state) noexcept override {
 		row_contents.clear();
+		// like vanilla: list every releasable nation even while at war (the release button is greyed out then)
+		auto n = state.local_player_nation;
 		state.world.for_each_national_identity([&](dcon::national_identity_id ident) {
-			if(nations::can_release_as_vassal(state, state.local_player_nation, ident)) {
+			auto holder = state.world.national_identity_get_nation_from_identity_holder(ident);
+			if(state.world.national_identity_get_is_not_releasable(ident) || state.world.nation_get_owned_province_count(holder) != 0)
+				return;
+			bool owns_a_core = false;
+			bool not_on_capital = true;
+			state.world.national_identity_for_each_core(ident, [&](dcon::core_id core) {
+				auto province = state.world.core_get_province(core);
+				owns_a_core |= state.world.province_get_nation_from_province_ownership(province) == n;
+				not_on_capital &= state.world.nation_get_capital(n) != province;
+			});
+			if(owns_a_core && not_on_capital)
 				row_contents.push_back(ident);
-			}
 		});
 		std::sort(row_contents.begin(), row_contents.end(), [&](dcon::national_identity_id a, dcon::national_identity_id b) {
 			auto av = text::produce_simple_string(state, state.world.national_identity_get_name(a));

@@ -3801,14 +3801,17 @@ void push_polynomial_text_to_vertex_array(sys::state& state, display_data& displ
 
 	float text_length = state.font_collection.mfont.text_extent(state, e.text, 0, uint32_t(e.text.glyph_info.size())) / (1.0f * text::dr_size);
 	assert(std::isfinite(text_length) && text_length != 0.f);
-	auto font_size_index = desired_font_size_index(curve_length, text_length);
-	auto size = font_size_from_font_size_index(font_size_index);
+	// Vic2-style country names: continuous size (bigger countries get bigger names, up to a cap),
+	// then the letters are spread out so the name covers most of the country
+	constexpr float label_fill = 0.85f;
+	float max_label_size = font_size_from_font_size_index(35.f);
+	auto size = std::min(curve_length / text_length * label_fill, max_label_size);
 
 	auto real_text_half_size = size  / 2.f / size_x * 4.f;
 
 	float letter_spacing_map = 0.f;
 	if(!state.world.locale_get_prevent_letterspace(state.font_collection.get_current_locale()) && e.text.glyph_info.size() > 1) {
-		//letter_spacing_map = std::clamp((0.8f * curve_length - text_length * size) / (e.text.glyph_info.size() - 1) / 2.f, 0.f, size * 2.f);
+		letter_spacing_map = std::clamp((label_fill * curve_length - text_length * size) / float(e.text.glyph_info.size() - 1), 0.f, size * 1.5f);
 	}
 
 	float margin = (curve_length - text_length * size - (e.text.glyph_info.size() - 1) * letter_spacing_map) / 2.0f;
@@ -4033,7 +4036,7 @@ void push_spherical_text_to_vertex_array(
 
 	float letter_spacing_map = 0.f;
 	if(!state.world.locale_get_prevent_letterspace(state.font_collection.get_current_locale()) && e.text.glyph_info.size() > 1) {
-		//letter_spacing_map = std::clamp((0.8f * curve_length - text_length * size) / (e.text.glyph_info.size() - 1) / 2.f, 0.f, size * 2.f);
+		letter_spacing_map = std::clamp((0.85f * curve_length - text_length * size) / float(e.text.glyph_info.size() - 1), 0.f, size * 1.5f);
 	}
 
 	float margin = (curve_length - text_length * size - (e.text.glyph_info.size() - 1) * letter_spacing_map) / 2.0f;
