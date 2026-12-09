@@ -19,6 +19,7 @@
 #include "gui_units.hpp"
 #include "gui_trade_window.hpp"
 #include "gui_population_window.hpp"
+#include "gui_budget_window.hpp"
 #include "logistics.hpp"
 
 namespace ui {
@@ -2282,8 +2283,8 @@ public:
 		} else if(name == "topbarbutton_budget") {
 			auto btn = make_element_by_type<topbar_budget_tab_button>(state, id);
 
-			//auto tab = make_element_by_type<budget_window>(state, "country_budget");
-			auto tab = alice_ui::make_budgetwindow_main(state);
+			// vanilla Victoria 2 budget tab (interface/country_budget.gui)
+			auto tab = make_element_by_type<budget_window>(state, "country_budget");
 			tab->set_visible(state, false);
 			btn->topbar_subwindow = tab.get();
 			state.ui_state.root->add_child_to_back(std::move(tab));
