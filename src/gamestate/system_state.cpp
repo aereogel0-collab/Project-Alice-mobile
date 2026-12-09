@@ -5702,10 +5702,11 @@ std::thread state::start_logger_thread() {
 void state::game_loop() {
 	static int32_t game_speed[] = {
 		0,		// speed 0
-		2000,	// speed 1 -- 2 seconds
-		750,		// speed 2 -- 0.75 seconds
-		250, 	// speed 3 -- 0.25 seconds
-		125,		// speed 4 -- 0.125 seconds
+		3000,	// speed 1 -- 3 seconds
+		1500,	// speed 2 -- 1.5 seconds
+		750, 	// speed 3 -- 0.75 seconds
+		350,		// speed 4 -- 0.35 seconds
+		150,		// speed 5 -- 0.15 seconds (was uncapped)
 	};
 	game_speed[1] = int32_t(defines.alice_speed_1);
 	game_speed[2] = int32_t(defines.alice_speed_2);
@@ -5734,7 +5735,7 @@ void state::game_loop() {
 			} else {
 				auto entry_time = std::chrono::steady_clock::now();
 				auto ms_count = std::chrono::duration_cast<std::chrono::milliseconds>(entry_time - last_update).count();
-				if(speed >= 5 || ms_count >= game_speed[speed]) { /*enough time has passed*/
+				if(ms_count >= game_speed[std::min(speed, 5)]) { /*enough time has passed*/
 					last_update = entry_time;
 					if(network_mode == sys::network_mode_type::host) {
 						command::advance_tick(*this, local_player_nation);
@@ -5745,7 +5746,7 @@ void state::game_loop() {
 				} else {
 #ifdef __ANDROID__
 					// dorme o que falta para o proximo dia (ate 5 ms), em vez de acordar a cada 1 ms
-					auto const remaining = int32_t(game_speed[speed] - ms_count);
+					auto const remaining = int32_t(game_speed[std::min(speed, 5)] - ms_count);
 					std::this_thread::sleep_for(std::chrono::milliseconds(std::clamp(remaining, 1, 5)));
 #else
 					std::this_thread::sleep_for(std::chrono::milliseconds(1));

@@ -17,6 +17,7 @@
 #include "text.hpp"
 #include "gui_event.hpp"
 #include "gui_units.hpp"
+#include "gui_trade_window.hpp"
 #include "logistics.hpp"
 
 namespace ui {
@@ -2316,8 +2317,8 @@ public:
 		} else if(name == "topbarbutton_trade") {
 			auto btn = make_element_by_type<topbar_trade_tab_button>(state, id);
 
-			//auto tab = make_element_by_type<trade_window>(state, "alice_country_trade");
-			auto tab = alice_ui::make_trade_dashboard_main(state);
+			// vanilla-style: open the classic trade window (prices, buy/sell, stockpile), not the dashboard
+			auto tab = make_element_by_type<trade_window>(state, "alice_country_trade");
 			tab->set_visible(state, false);
 			btn->topbar_subwindow = tab.get();
 
@@ -2339,13 +2340,8 @@ public:
 			state.ui_state.root->add_child_to_back(std::move(tab));
 			return btn;
 		} else if(name == "topbarbutton_logistics") {
-			auto btn = make_element_by_type<topbar_logistics_tab_button>(state, id);
-			auto tab = alice_ui::make_logisticswindow_main(state);
-			tab->set_visible(state, false);
-			btn->topbar_subwindow = tab.get();
-			state.ui_state.logistics_window = tab.get();
-			state.ui_state.root->add_child_to_back(std::move(tab));
-			return btn;
+			// vanilla: no logistics tab
+			return make_element_by_type<invisible_element>(state, id);
 		} else if(name == "button_speedup") {
 			return make_element_by_type<topbar_speedup_button>(state, id);
 		} else if(name == "button_speeddown") {
@@ -2425,25 +2421,25 @@ public:
 		} else if(name == "population_avg_con_value") {
 			return make_element_by_type<topbar_nation_consciousness_text>(state, id);
 		} else if(name == "icon_logistics") {
-			return make_element_by_type<image_element_base>(state, id);
+			return make_element_by_type<invisible_element>(state, id);
 		} else if(name == "text_logistics") {
-			return make_element_by_type<simple_text_element_base>(state, id);
+			return make_element_by_type<invisible_element>(state, id);
 		} else if(name == "topbar_army_logistics") {
-			return make_element_by_type<image_element_base>(state, id);
+			return make_element_by_type<invisible_element>(state, id);
 		} else if(name == "logistics_army_value") {
-			return make_element_by_type<logistics_satisfaction_text<dcon::army_id>>(state, id);
+			return make_element_by_type<invisible_element>(state, id);
 		} else if(name == "topbar_navy_logistics") {
-			return make_element_by_type<image_element_base>(state, id);
+			return make_element_by_type<invisible_element>(state, id);
 		} else if(name == "logistics_navy_value") {
-			return make_element_by_type<logistics_satisfaction_text<dcon::navy_id>>(state, id);
+			return make_element_by_type<invisible_element>(state, id);
 		} else if(name == "topbar_supply_loss_logistics") {
-			return make_element_by_type<image_element_base>(state, id);
+			return make_element_by_type<invisible_element>(state, id);
 		} else if(name == "logistics_supply_loss_value") {
-			return make_element_by_type<logistics_supply_loss_text>(state, id);
+			return make_element_by_type<invisible_element>(state, id);
 		} else if(name == "topbar_supply_throughput_logistics") {
-			return make_element_by_type<image_element_base>(state, id);
+			return make_element_by_type<invisible_element>(state, id);
 		} else if(name == "logistics_supply_throughput_value") {
-			return make_element_by_type<logistics_supply_throughput_text>(state, id);
+			return make_element_by_type<invisible_element>(state, id);
 		} else if(name == "diplomacy_status") {
 			auto ptr = make_element_by_type<topbar_at_peace_text>(state, id);
 			atpeacetext = ptr.get();

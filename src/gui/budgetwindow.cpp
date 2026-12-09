@@ -1742,13 +1742,11 @@ void budgetwindow_main_debt_enable_t::update_tooltip(sys::state& state, int32_t 
 void budgetwindow_main_debt_enable_t::on_update(sys::state& state) noexcept {
 	budgetwindow_main_t& main = *((budgetwindow_main_t*)(parent)); 
 // BEGIN main::debt_enable::update
-	set_active(state, state.world.nation_get_is_debt_spending(state.local_player_nation));
-	disabled = false;
+	// vanilla-style debt is always on: show as enabled unless loans are blocked
 	auto last_br = state.world.nation_get_bankrupt_until(state.local_player_nation);
-	if(last_br && state.current_date < last_br)
-		disabled = true;
-	if(economy::max_loan(state, state.local_player_nation) <= 0.0f)
-		disabled = true;
+	bool blocked = (last_br && state.current_date < last_br) || economy::max_loan(state, state.local_player_nation) <= 0.0f;
+	set_active(state, !blocked);
+	disabled = true;
 // END
 }
 bool budgetwindow_main_debt_enable_t::button_action(sys::state& state) noexcept {

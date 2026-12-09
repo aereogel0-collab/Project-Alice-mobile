@@ -1361,6 +1361,11 @@ void clear_event_windows(sys::state& state) {
 }
 
 bool events_pause_test(sys::state& state) {
+	// always stop the clock while any event is waiting for an answer
+	if(ui::pending_events[uint8_t(ui::event_pool_slot::province)] > 0
+		|| ui::pending_events[uint8_t(ui::event_pool_slot::country)] > 0
+		|| ui::pending_events[uint8_t(ui::event_pool_slot::country_major)] > 0)
+		return true;
 	bool a = ((state.user_settings.self_message_settings[int32_t(sys::message_setting_type::province_event)] & sys::message_response::pause) != 0 && ui::pending_events[uint8_t(ui::event_pool_slot::province)] > 0);
 	bool b = ((state.user_settings.self_message_settings[int32_t(sys::message_setting_type::national_event)] & sys::message_response::pause) != 0 && ui::pending_events[uint8_t(ui::event_pool_slot::country)] > 0);
 	bool c = ((state.user_settings.self_message_settings[int32_t(sys::message_setting_type::major_event)] & sys::message_response::pause) != 0 && ui::pending_events[uint8_t(ui::event_pool_slot::country_major)] > 0);

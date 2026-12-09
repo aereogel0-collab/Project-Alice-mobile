@@ -1001,13 +1001,17 @@ public:
 			|| name == "menubar_plans_open") {
 			return make_element_by_type<invisible_element>(state, id);
 		} else if(name.starts_with(mapmode_btn_prefix)) {
-			auto ptr = make_element_by_type<minimap_mapmode_button>(state, id);
 			size_t num_index = name.rfind("_") + 1;
 			uint8_t num = 0;
 			for(size_t i = num_index; i < name.size(); i++) {
 				num *= 10;
 				num += name[i] - '0';
 			}
+			// vanilla: no logistics map modes (supply loss/throughput, port capacity, route efficiency)
+			if(num >= uint8_t(map_mode::mode::supply_loss) && num <= uint8_t(map_mode::mode::supply_route_efficiency)) {
+				return make_element_by_type<invisible_element>(state, id);
+			}
+			auto ptr = make_element_by_type<minimap_mapmode_button>(state, id);
 			ptr->target = static_cast<map_mode::mode>(num);
 
 			if(num > 22 && !expand_mapmodes) {

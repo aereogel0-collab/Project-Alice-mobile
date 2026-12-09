@@ -660,10 +660,10 @@
 	LUA_DEFINES_LIST_ELEMENT(cities_size_max_population_k, 1000.000000)                                                            \
 	/* Non-vanilla defines */                                                                                                      \
 	LUA_DEFINES_LIST_ELEMENT(factories_per_state, 8.000000)                                                                        \
-	LUA_DEFINES_LIST_ELEMENT(alice_speed_1, 2000.000000)                                                                           \
-	LUA_DEFINES_LIST_ELEMENT(alice_speed_2, 750.000000)                                                                            \
-	LUA_DEFINES_LIST_ELEMENT(alice_speed_3, 250.000000)                                                                            \
-	LUA_DEFINES_LIST_ELEMENT(alice_speed_4, 125.000000)                                                                            \
+	LUA_DEFINES_LIST_ELEMENT(alice_speed_1, 3000.000000)                                                                           \
+	LUA_DEFINES_LIST_ELEMENT(alice_speed_2, 1500.000000)                                                                            \
+	LUA_DEFINES_LIST_ELEMENT(alice_speed_3, 750.000000)                                                                            \
+	LUA_DEFINES_LIST_ELEMENT(alice_speed_4, 350.000000)                                                                            \
 /* How much war exhaustion is the AI ready to take when declaring wars & peacing out */ \
 	LUA_DEFINES_LIST_ELEMENT(alice_ai_war_exhaustion_readiness_limit, 25.000000)                                                   \
 	LUA_DEFINES_LIST_ELEMENT(alice_ai_gather_radius, -0.996000)                                                                    \

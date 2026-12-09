@@ -151,7 +151,10 @@ void sanity_check([[maybe_unused]] sys::state& state) {
 }
 
 bool can_take_loans(sys::state& state, dcon::nation_id n) {
-	if(!state.world.nation_get_is_player_controlled(n) || !state.world.nation_get_is_debt_spending(n))
+	// vanilla-style debt: a player nation borrows automatically when spending exceeds
+	// the treasury (no opt-in toggle). AI stays debt-free: Alice's AI budget does not
+	// plan around loans.
+	if(!state.world.nation_get_is_player_controlled(n))
 		return false;
 
 	/*
