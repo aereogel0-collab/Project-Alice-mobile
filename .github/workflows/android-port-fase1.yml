@@ -4,6 +4,8 @@ name: Android port - build do APK (arm64-v8a)
 # Não roda em todo push de propósito -- essa etapa é iterativa (compilar, ver erro,
 # corrigir, repetir), não faz sentido disparar em todo commit ainda.
 on:
+  push:
+    branches: [ vanilla ]
   workflow_dispatch:
     inputs:
       preset:
@@ -28,6 +30,8 @@ env:
   NDK_VERSION: r29
   ANDROID_PLATFORM: "30" # Android 11 (os presets android-arm64* usam o mesmo valor)
   PRESET: ${{ inputs.preset || 'android-arm64-release' }}
+  # push no branch vanilla publica um release automaticamente
+  RELEASE_TAG_EFETIVA: ${{ inputs.release_tag || (github.event_name == 'push' && format('vanilla-{0}', github.run_number)) || '' }}
 
 jobs:
   android-build:
@@ -43,7 +47,7 @@ jobs:
       - name: Preparar a chave de assinatura
         env:
           KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
-          RELEASE_TAG: ${{ inputs.release_tag }}
+          RELEASE_TAG: ${{ env.RELEASE_TAG_EFETIVA }}
           RELEASE_SEM_CHAVE: ${{ inputs.release_sem_chave }}
         run: |
           if [ -n "$KEYSTORE_BASE64" ]; then
@@ -168,16 +172,16 @@ jobs:
       # nome fixo: o README aponta para .../releases/latest/download/ProjectAlice-Android-arm64.apk,
       # que sempre baixa o APK do release mais recente
       - name: Preparar o APK para o release
-        if: ${{ inputs.release_tag != '' }}
+        if: ${{ env.RELEASE_TAG_EFETIVA != '' }}
         run: cp android/app/build/outputs/apk/debug/app-debug.apk ProjectAlice-Android-arm64.apk
 
       - name: Publicar o release no GitHub
-        if: ${{ inputs.release_tag != '' }}
+        if: ${{ env.RELEASE_TAG_EFETIVA != '' }}
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: ${{ inputs.release_tag }}
+          tag_name: ${{ env.RELEASE_TAG_EFETIVA }}
           target_commitish: ${{ github.sha }}
-          name: Project Alice Android ${{ inputs.release_tag }}
+          name: Project Alice Android ${{ env.RELEASE_TAG_EFETIVA }}
           body_path: android/release-notes.md
           # release normal (nao pre-release): o link "releases/latest" ignora pre-releases
           make_latest: true
