@@ -1784,11 +1784,13 @@ struct stockpile_tracker {
 		if(state.ui_date == last_date && !current.empty())
 			return;
 		auto n = state.world.commodity_size();
-		previous = current.size() == n ? current : std::vector<float>(n, 0.f);
+		// only a consecutive day gives a real daily change; otherwise start measuring again from today
+		bool next_day = current.size() == n && last_date != sys::date{} && state.ui_date.value == last_date.value + 1;
+		previous = next_day ? current : std::vector<float>(n, 0.f);
 		current.assign(n, 0.f);
 		for(auto c : state.world.in_commodity)
 			current[c.id.index()] = state.world.nation_get_total_stockpiles(state.local_player_nation, c);
-		if(last_date == sys::date{})
+		if(!next_day)
 			previous = current;
 		last_date = state.ui_date;
 	}
@@ -1902,6 +1904,8 @@ public:
 			if(!vtrade::is_tradeable(state, c))
 				continue;
 			auto v = key(state, c);
+			if(!std::isfinite(v))
+				v = 0.f;
 			if(L == vtrade_list::market || v > 0.001f)
 				items.emplace_back(v, c.id);
 		}

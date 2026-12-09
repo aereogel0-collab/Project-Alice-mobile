@@ -4035,7 +4035,8 @@ void push_spherical_text_to_vertex_array(
 	auto real_text_half_size = size / 2.f * opacity_mult;
 
 	float letter_spacing_map = 0.f;
-	if(!state.world.locale_get_prevent_letterspace(state.font_collection.get_current_locale()) && e.text.glyph_info.size() > 1) {
+	// spread only country names across their country (province names, drawn faded, keep normal spacing)
+	if(opacity_mult >= 1.f && !state.world.locale_get_prevent_letterspace(state.font_collection.get_current_locale()) && e.text.glyph_info.size() > 1) {
 		letter_spacing_map = std::clamp((0.85f * curve_length - text_length * size) / float(e.text.glyph_info.size() - 1), 0.f, size * 1.5f);
 	}
 

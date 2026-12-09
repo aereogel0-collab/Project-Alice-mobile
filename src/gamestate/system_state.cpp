@@ -5291,6 +5291,9 @@ void state::single_game_tick() {
 
 		event::update_events(*this);
 
+		// player supply/reinforcement consumption follows war/peace daily (no Logistics tab in the vanilla UI)
+		ai::update_player_logistics(*this);
+
 		// weekly updates
 		auto day_of_week = current_date.to_raw_value() % 7;
 		switch(day_of_week) {
@@ -5369,7 +5372,6 @@ void state::single_game_tick() {
 			break;
 		case 19:
 			ai::update_budget(*this);
-			ai::update_player_logistics(*this);
 			ai::update_stockpile_targets(*this);
 			break;
 		case 20:

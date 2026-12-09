@@ -174,7 +174,7 @@ struct aui_element_data {
 	aui_text_type text_type = aui_text_type::body;
 	text::alignment text_alignment = text::alignment::left;
 	template_project::template_type ttype = template_project::template_type::none;
-	bool is_lua;
+	bool is_lua = false;
 };
 
 inline aui_window_data read_window_bytes(char const* bytes, size_t size, std::vector<sys::aui_pending_bytes>& children_out) {
