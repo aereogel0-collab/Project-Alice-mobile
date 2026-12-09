@@ -26,4 +26,18 @@ public:
 	message_result get(sys::state& state, Cyto::Any& payload) noexcept override;
 };
 
+// Trade tab with the original Victoria 2 layout (interface/country_trade.gui):
+// goods grid by group, needs lists, market activity, stockpile, common market and the
+// details panel. Numbers come from Alice's regional markets, averaged for the nation.
+class vanilla_trade_window : public window_element_base {
+	trade_flow_window* trade_flow_win = nullptr;
+	trade_details_window* details_win = nullptr;
+	dcon::commodity_id commodity_id{ 1 };
+
+public:
+	void on_create(sys::state& state) noexcept override;
+	std::unique_ptr<element_base> make_child(sys::state& state, std::string_view name, dcon::gui_def_id id) noexcept override;
+	message_result get(sys::state& state, Cyto::Any& payload) noexcept override;
+};
+
 }

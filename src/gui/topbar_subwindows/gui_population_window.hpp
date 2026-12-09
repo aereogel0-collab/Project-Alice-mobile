@@ -1,33 +1,60 @@
 #pragma once
 
-/*
 #include "gui_element_types.hpp"
 #include "gui_graphics.hpp"
 #include "gui_common_elements.hpp"
+#include "gui_listbox_templates.hpp"
+#include "gui_piechart_templates.hpp"
+#include "gui_templates.hpp"
 #include "province_templates.hpp"
 #include "color.hpp"
 #include "triggers.hpp"
 #include "gui_province_window.hpp"
 #include "demographics.hpp"
 #include "economy_stats.hpp"
-*/
 
 namespace ui {
 
-/*
+// (vanilla population window restored)
+} // namespace ui
+
+namespace alice_ui {
 void describe_conversion(sys::state& state, text::columnar_layout& contents, dcon::pop_id ids);
 void describe_migration(sys::state& state, text::columnar_layout& contents, dcon::pop_id ids);
 void describe_colonial_migration(sys::state& state, text::columnar_layout& contents, dcon::pop_id ids);
 void describe_emigration(sys::state& state, text::columnar_layout& contents, dcon::pop_id ids);
-void describe_promotion_demotion(sys::state& state, text::columnar_layout& contents, dcon::pop_id ids);
 void describe_con(sys::state& state, text::columnar_layout& contents, dcon::pop_id ids);
 void describe_mil(sys::state& state, text::columnar_layout& contents, dcon::pop_id ids);
 void describe_lit(sys::state& state, text::columnar_layout& contents, dcon::pop_id ids);
 void describe_growth(sys::state& state, text::columnar_layout& contents, dcon::pop_id ids);
 void describe_assimilation(sys::state& state, text::columnar_layout& contents, dcon::pop_id ids);
+void describe_promotion(sys::state& state, text::columnar_layout& contents, dcon::pop_id ids);
+void describe_demotion(sys::state& state, text::columnar_layout& contents, dcon::pop_id ids);
+}
 
-class popwin_state_population : public state_population_text {
+namespace ui {
+
+inline void describe_conversion(sys::state& state, text::columnar_layout& contents, dcon::pop_id ids) { alice_ui::describe_conversion(state, contents, ids); }
+inline void describe_migration(sys::state& state, text::columnar_layout& contents, dcon::pop_id ids) { alice_ui::describe_migration(state, contents, ids); }
+inline void describe_colonial_migration(sys::state& state, text::columnar_layout& contents, dcon::pop_id ids) { alice_ui::describe_colonial_migration(state, contents, ids); }
+inline void describe_emigration(sys::state& state, text::columnar_layout& contents, dcon::pop_id ids) { alice_ui::describe_emigration(state, contents, ids); }
+inline void describe_con(sys::state& state, text::columnar_layout& contents, dcon::pop_id ids) { alice_ui::describe_con(state, contents, ids); }
+inline void describe_mil(sys::state& state, text::columnar_layout& contents, dcon::pop_id ids) { alice_ui::describe_mil(state, contents, ids); }
+inline void describe_lit(sys::state& state, text::columnar_layout& contents, dcon::pop_id ids) { alice_ui::describe_lit(state, contents, ids); }
+inline void describe_growth(sys::state& state, text::columnar_layout& contents, dcon::pop_id ids) { alice_ui::describe_growth(state, contents, ids); }
+inline void describe_assimilation(sys::state& state, text::columnar_layout& contents, dcon::pop_id ids) { alice_ui::describe_assimilation(state, contents, ids); }
+inline void describe_promotion_demotion(sys::state& state, text::columnar_layout& contents, dcon::pop_id ids) {
+	alice_ui::describe_promotion(state, contents, ids);
+	alice_ui::describe_demotion(state, contents, ids);
+}
+
+
+class popwin_state_population : public simple_text_element_base {
 public:
+	void on_update(sys::state& state) noexcept override {
+		auto s = retrieve<dcon::state_instance_id>(state, parent);
+		set_text(state, s ? text::prettify(int64_t(state.world.state_instance_get_demographics(s, demographics::total))) : std::string{});
+	}
 	tooltip_behavior has_tooltip(sys::state& state) noexcept override {
 		return tooltip_behavior::variable_tooltip;
 	}
@@ -1954,9 +1981,9 @@ public:
 		// updated below ...
 		float expenses = 0.f;
 		state.world.for_each_commodity([&](dcon::commodity_id c) {
-			expenses += economy::price(state, state_id, c) * fat_id.get_poptype().get_life_needs(c);
-			expenses += economy::price(state, state_id, c) * fat_id.get_poptype().get_everyday_needs(c);
-			expenses += economy::price(state, state_id, c) * fat_id.get_poptype().get_luxury_needs(c);
+			expenses += economy::price_slow(state, state_id, c) * fat_id.get_poptype().get_life_needs(c);
+			expenses += economy::price_slow(state, state_id, c) * fat_id.get_poptype().get_everyday_needs(c);
+			expenses += economy::price_slow(state, state_id, c) * fat_id.get_poptype().get_luxury_needs(c);
 		});
 		expenses_text->set_text(state, text::format_money(expenses));
 		savings_text->set_text(state, text::format_money(state.world.pop_get_savings(fat_id.id)));
@@ -2196,7 +2223,11 @@ public:
 		auto box = text::open_layout_box(contents, 0);
 		auto pop_fat_id = dcon::fatten(state.world, content);
 		auto nation_fat = dcon::fatten(state.world, state.local_player_nation);
-		float pop_growth = demographics::get_effective_estimation_type_change(state, state.local_player_nation, pop_fat_id.id);
+		float pop_growth = 0.f;
+		for(auto pl : state.world.nation_get_province_ownership(state.local_player_nation))
+			for(auto pop : pl.get_province().get_pop_location())
+				if(pop.get_pop().get_poptype() == pop_fat_id.id)
+					pop_growth += demographics::get_estimated_type_change(state, pop.get_pop());
 
 		//check if the pop is growing or not and change the text accordingly
 		text::substitution_map sub;
@@ -2766,6 +2797,6 @@ public:
 
 	friend class pop_national_focus_button;
 };
-*/
+
 
 } // namespace ui

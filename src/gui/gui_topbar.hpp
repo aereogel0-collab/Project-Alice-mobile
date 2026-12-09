@@ -18,6 +18,7 @@
 #include "gui_event.hpp"
 #include "gui_units.hpp"
 #include "gui_trade_window.hpp"
+#include "gui_population_window.hpp"
 #include "logistics.hpp"
 
 namespace ui {
@@ -2306,8 +2307,8 @@ public:
 			return btn;
 		} else if(name == "topbarbutton_pops") {
 			auto btn = make_element_by_type<topbar_population_view_button>(state, id);
-			//auto tab = make_element_by_type<population_window>(state, "country_pop");
-			auto tab = alice_ui::make_demographicswindow_main(state);
+			// vanilla Victoria 2 population tab (interface/country_pops.gui)
+			auto tab = make_element_by_type<population_window>(state, "country_pop");
 			tab->set_visible(state, false);
 			btn->topbar_subwindow = tab.get();
 
@@ -2317,8 +2318,8 @@ public:
 		} else if(name == "topbarbutton_trade") {
 			auto btn = make_element_by_type<topbar_trade_tab_button>(state, id);
 
-			// vanilla-style: open the classic trade window (prices, buy/sell, stockpile), not the dashboard
-			auto tab = make_element_by_type<trade_window>(state, "alice_country_trade");
+			// vanilla Victoria 2 trade tab (interface/country_trade.gui)
+			auto tab = make_element_by_type<vanilla_trade_window>(state, "country_trade");
 			tab->set_visible(state, false);
 			btn->topbar_subwindow = tab.get();
 

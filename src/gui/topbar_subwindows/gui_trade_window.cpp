@@ -1752,4 +1752,344 @@ message_result trade_window::get(sys::state& state, Cyto::Any& payload) noexcept
 	return message_result::unseen;
 }
 
+// ============================================================================
+// Vanilla Victoria 2 trade tab (interface/country_trade.gui)
+// ============================================================================
+
+namespace vtrade {
+
+inline bool is_tradeable(sys::state& state, dcon::commodity_id c) {
+	auto g = sys::commodity_group(state.world.commodity_get_commodity_group(c));
+	return g == sys::commodity_group::military_goods || g == sys::commodity_group::raw_material_goods
+		|| g == sys::commodity_group::industrial_goods || g == sys::commodity_group::consumer_goods
+		|| g == sys::commodity_group::industrial_and_consumer_goods;
+}
+inline float national_price(sys::state& state, dcon::commodity_id c) {
+	return economy::price_slow(state, state.local_player_nation, c);
+}
+inline float net_export(sys::state& state, dcon::commodity_id c) {
+	return economy::export_volume(state, state.local_player_nation, c) - economy::import_volume(state, state.local_player_nation, c);
+}
+inline std::string signed_float(float v, int digits) {
+	return std::string(v >= 0.f ? "+" : "") + text::format_float(v, digits);
+}
+
+// daily stockpile change, measured by the UI between in-game days
+struct stockpile_tracker {
+	sys::date last_date{};
+	std::vector<float> previous;
+	std::vector<float> current;
+	void refresh(sys::state& state) {
+		if(state.ui_date == last_date && !current.empty())
+			return;
+		auto n = state.world.commodity_size();
+		previous = current.size() == n ? current : std::vector<float>(n, 0.f);
+		current.assign(n, 0.f);
+		for(auto c : state.world.in_commodity)
+			current[c.id.index()] = state.world.nation_get_total_stockpiles(state.local_player_nation, c);
+		if(last_date == sys::date{})
+			previous = current;
+		last_date = state.ui_date;
+	}
+	float change(dcon::commodity_id c) const {
+		auto i = size_t(c.index());
+		return i < current.size() && i < previous.size() ? current[i] - previous[i] : 0.f;
+	}
+};
+inline stockpile_tracker& tracker() {
+	static stockpile_tracker t;
+	return t;
+}
+
+} // namespace vtrade
+
+class vtrade_price_text : public simple_text_element_base {
+public:
+	void on_update(sys::state& state) noexcept override {
+		auto c = retrieve<dcon::commodity_id>(state, parent);
+		set_text(state, c ? text::format_money(vtrade::national_price(state, c)) : std::string{});
+	}
+};
+
+class vtrade_value_text : public simple_text_element_base {
+public:
+	enum class kind : uint8_t { gov_need, factory_need, pop_need, stockpile, stockpile_change, activity, activity_cost, market_total, market_produced, market_exported };
+	kind k = kind::stockpile;
+	void on_update(sys::state& state) noexcept override {
+		auto c = retrieve<dcon::commodity_id>(state, parent);
+		if(!c) {
+			set_text(state, "");
+			return;
+		}
+		auto n = state.local_player_nation;
+		switch(k) {
+		case kind::gov_need: set_text(state, text::format_float(economy::government_consumption(state, n, c), 2)); break;
+		case kind::factory_need: set_text(state, text::format_float(economy::estimate_factory_consumption(state, c, n), 2)); break;
+		case kind::pop_need: set_text(state, text::format_float(economy::nation_pop_consumption(state, n, c), 2)); break;
+		case kind::stockpile: set_text(state, text::format_float(state.world.nation_get_total_stockpiles(n, c), 2)); break;
+		case kind::stockpile_change: set_text(state, vtrade::signed_float(vtrade::tracker().change(c), 2)); break;
+		case kind::activity: set_text(state, vtrade::signed_float(vtrade::net_export(state, c), 2)); break;
+		case kind::activity_cost: set_text(state, text::format_money(vtrade::net_export(state, c) * vtrade::national_price(state, c))); break;
+		case kind::market_total: set_text(state, text::format_float(economy::supply(state, n, c), 2)); break;
+		case kind::market_produced: set_text(state, text::format_float(economy::production(state, n, c), 2)); break;
+		case kind::market_exported: set_text(state, text::format_float(economy::export_volume(state, n, c), 2)); break;
+		}
+	}
+};
+
+template<vtrade_value_text::kind A, vtrade_value_text::kind B = A, vtrade_value_text::kind C = A>
+class vtrade_entry : public listbox_row_element_base<dcon::commodity_id> {
+	std::unique_ptr<element_base> text_of(sys::state& state, dcon::gui_def_id id, vtrade_value_text::kind k) {
+		auto ptr = make_element_by_type<vtrade_value_text>(state, id);
+		ptr->k = k;
+		return ptr;
+	}
+public:
+	std::unique_ptr<element_base> make_child(sys::state& state, std::string_view name, dcon::gui_def_id id) noexcept override {
+		if(name == "goods_type") {
+			return make_element_by_type<commodity_image>(state, id);
+		} else if(name == "value" || name == "activity" || name == "total") {
+			return text_of(state, id, A);
+		} else if(name == "change" || name == "cost" || name == "produce_change") {
+			return text_of(state, id, B);
+		} else if(name == "exported") {
+			return text_of(state, id, C);
+		}
+		return nullptr;
+	}
+};
+
+using vtrade_gov_needs_entry = vtrade_entry<vtrade_value_text::kind::gov_need>;
+using vtrade_factory_needs_entry = vtrade_entry<vtrade_value_text::kind::factory_need>;
+using vtrade_pop_needs_entry = vtrade_entry<vtrade_value_text::kind::pop_need>;
+using vtrade_stockpile_entry = vtrade_entry<vtrade_value_text::kind::stockpile, vtrade_value_text::kind::stockpile_change>;
+using vtrade_activity_entry = vtrade_entry<vtrade_value_text::kind::activity, vtrade_value_text::kind::activity_cost>;
+using vtrade_market_entry = vtrade_entry<vtrade_value_text::kind::market_total, vtrade_value_text::kind::market_produced, vtrade_value_text::kind::market_exported>;
+
+enum class vtrade_list : uint8_t { gov_needs, factory_needs, pop_needs, stockpile, activity, market };
+
+template<class RowT, vtrade_list L>
+class vtrade_listbox : public listbox_element_base<RowT, dcon::commodity_id> {
+protected:
+	std::string_view get_row_element_name() override {
+		switch(L) {
+		case vtrade_list::stockpile: return "stockpile_entry";
+		case vtrade_list::activity: return "market_activity_entry";
+		case vtrade_list::market: return "common_market_entry";
+		default: return "goods_needs_entry";
+		}
+	}
+	float key(sys::state& state, dcon::commodity_id c) {
+		auto n = state.local_player_nation;
+		switch(L) {
+		case vtrade_list::gov_needs: return economy::government_consumption(state, n, c);
+		case vtrade_list::factory_needs: return economy::estimate_factory_consumption(state, c, n);
+		case vtrade_list::pop_needs: return economy::nation_pop_consumption(state, n, c);
+		case vtrade_list::stockpile: return state.world.nation_get_total_stockpiles(n, c);
+		case vtrade_list::activity: return std::abs(vtrade::net_export(state, c));
+		case vtrade_list::market: return economy::supply(state, n, c);
+		}
+		return 0.f;
+	}
+public:
+	void on_update(sys::state& state) noexcept override {
+		if constexpr(L == vtrade_list::stockpile)
+			vtrade::tracker().refresh(state);
+		static std::vector<std::pair<float, dcon::commodity_id>> items;
+		items.clear();
+		for(auto c : state.world.in_commodity) {
+			if(!vtrade::is_tradeable(state, c))
+				continue;
+			auto v = key(state, c);
+			if(L == vtrade_list::market || v > 0.001f)
+				items.emplace_back(v, c.id);
+		}
+		std::stable_sort(items.begin(), items.end(), [](auto const& a, auto const& b) { return a.first > b.first; });
+		this->row_contents.clear();
+		for(auto& i : items)
+			this->row_contents.push_back(i.second);
+		this->update(state);
+	}
+};
+
+class vtrade_goods_button : public tinted_button_element_base {
+public:
+	void on_update(sys::state& state) noexcept override {
+		auto c = retrieve<dcon::commodity_id>(state, parent);
+		auto sat = economy::demand_satisfaction(state, state.local_player_nation, c);
+		if(sat < 0.5f)
+			color = sys::pack_color(255, 196, 196);
+		else if(sat >= 1.f)
+			color = sys::pack_color(196, 255, 196);
+		else
+			color = sys::pack_color(255, 255, 255);
+	}
+	void button_action(sys::state& state) noexcept override {
+		trade_details_select_commodity payload{ retrieve<dcon::commodity_id>(state, parent) };
+		send<trade_details_select_commodity>(state, state.ui_state.trade_subwindow, payload);
+	}
+	tooltip_behavior has_tooltip(sys::state& state) noexcept override {
+		return tooltip_behavior::variable_tooltip;
+	}
+	void update_tooltip(sys::state& state, int32_t x, int32_t y, text::columnar_layout& contents) noexcept override {
+		auto c = retrieve<dcon::commodity_id>(state, parent);
+		auto n = state.local_player_nation;
+		text::add_line(state, contents, state.world.commodity_get_name(c));
+		auto sat = economy::demand_satisfaction(state, n, c);
+		if(sat < 0.5f)
+			text::add_line(state, contents, "alice_commodity_shortage");
+		else if(sat >= 1.f)
+			text::add_line(state, contents, "alice_commodity_surplus");
+		text::add_line_break_to_layout(state, contents);
+		auto box = text::open_layout_box(contents, 0);
+		text::add_to_layout_box(state, contents, box, std::string_view{ "Price: " });
+		text::add_to_layout_box(state, contents, box, text::format_money(vtrade::national_price(state, c)));
+		text::add_line_break_to_layout_box(state, contents, box);
+		text::add_to_layout_box(state, contents, box, std::string_view{ "Supply: " });
+		text::add_to_layout_box(state, contents, box, text::fp_one_place{ economy::supply(state, n, c) });
+		text::add_line_break_to_layout_box(state, contents, box);
+		text::add_to_layout_box(state, contents, box, std::string_view{ "Demand: " });
+		text::add_to_layout_box(state, contents, box, text::fp_one_place{ economy::demand(state, n, c) });
+		text::add_line_break_to_layout_box(state, contents, box);
+		text::add_to_layout_box(state, contents, box, std::string_view{ "Exports: " });
+		text::add_to_layout_box(state, contents, box, text::fp_one_place{ economy::export_volume(state, n, c) });
+		text::add_line_break_to_layout_box(state, contents, box);
+		text::add_to_layout_box(state, contents, box, std::string_view{ "Imports: " });
+		text::add_to_layout_box(state, contents, box, text::fp_one_place{ economy::import_volume(state, n, c) });
+		text::close_layout_box(contents, box);
+	}
+};
+
+class vtrade_goods_entry : public window_element_base {
+public:
+	dcon::commodity_id commodity_id{};
+	std::unique_ptr<element_base> make_child(sys::state& state, std::string_view name, dcon::gui_def_id id) noexcept override {
+		if(name == "entry_button") {
+			return make_element_by_type<vtrade_goods_button>(state, id);
+		} else if(name == "goods_type") {
+			return make_element_by_type<commodity_image>(state, id);
+		} else if(name == "price") {
+			return make_element_by_type<vtrade_price_text>(state, id);
+		} else if(name == "trend_indicator") {
+			return make_element_by_type<commodity_price_trend>(state, id);
+		} else if(name == "selling_indicator") {
+			return make_element_by_type<commodity_stockpile_indicator>(state, id);
+		} else if(name == "automation_indicator") {
+			return make_element_by_type<invisible_element>(state, id);
+		}
+		return nullptr;
+	}
+	message_result get(sys::state& state, Cyto::Any& payload) noexcept override {
+		if(payload.holds_type<dcon::commodity_id>()) {
+			payload.emplace<dcon::commodity_id>(commodity_id);
+			return message_result::consumed;
+		}
+		return message_result::unseen;
+	}
+};
+
+template<sys::commodity_group Group>
+class vtrade_group_window : public window_element_base {
+public:
+	void on_create(sys::state& state) noexcept override {
+		window_element_base::on_create(state);
+		auto off_it = state.ui_state.defs_by_name.find(state.lookup_key("goods_entry_offset"));
+		auto entry_it = state.ui_state.defs_by_name.find(state.lookup_key("goods_entry"));
+		if(off_it == state.ui_state.defs_by_name.end() || entry_it == state.ui_state.defs_by_name.end())
+			return;
+		xy_pair cell_size = state.ui_defs.gui[off_it->second.definition].position;
+		if(cell_size.x <= 0 || cell_size.y <= 0)
+			return;
+		xy_pair offset{ 0, 0 };
+		for(auto c : state.world.in_commodity) {
+			auto g = sys::commodity_group(state.world.commodity_get_commodity_group(c));
+			// Alice's "industrial and consumer" group is shown with the consumer goods, like vanilla
+			bool match = g == Group || (Group == sys::commodity_group::consumer_goods && g == sys::commodity_group::industrial_and_consumer_goods);
+			if(!match)
+				continue;
+			auto ptr = make_element_by_type<vtrade_goods_entry>(state, entry_it->second.definition);
+			ptr->commodity_id = c.id;
+			ptr->base_data.position = offset;
+			offset.x += cell_size.x;
+			if(offset.x + cell_size.x - 1 >= base_data.size.x) {
+				offset.x = 0;
+				offset.y += cell_size.y;
+			}
+			add_child_to_front(std::move(ptr));
+		}
+	}
+};
+
+void vanilla_trade_window::on_create(sys::state& state) noexcept {
+	window_element_base::on_create(state);
+	auto it = state.ui_state.defs_by_name.find(state.lookup_key("trade_flow"));
+	if(it != state.ui_state.defs_by_name.end()) {
+		auto ptr = make_element_by_type<trade_flow_window>(state, it->second.definition);
+		trade_flow_win = ptr.get();
+		add_child_to_front(std::move(ptr));
+	}
+	set_visible(state, false);
+}
+
+std::unique_ptr<element_base> vanilla_trade_window::make_child(sys::state& state, std::string_view name, dcon::gui_def_id id) noexcept {
+	if(name == "main_bg") {
+		return make_element_by_type<image_element_base>(state, id);
+	} else if(name == "bg_trade") {
+		return make_element_by_type<opaque_element_base>(state, id);
+	} else if(name == "close_button") {
+		return make_element_by_type<generic_close_button>(state, id);
+	} else if(name == "group_raw_material_goods") {
+		return make_element_by_type<vtrade_group_window<sys::commodity_group::raw_material_goods>>(state, id);
+	} else if(name == "group_industrial_goods") {
+		return make_element_by_type<vtrade_group_window<sys::commodity_group::industrial_goods>>(state, id);
+	} else if(name == "group_consumer_goods") {
+		return make_element_by_type<vtrade_group_window<sys::commodity_group::consumer_goods>>(state, id);
+	} else if(name == "group_military_goods") {
+		return make_element_by_type<vtrade_group_window<sys::commodity_group::military_goods>>(state, id);
+	} else if(name == "government_needs_list") {
+		return make_element_by_type<vtrade_listbox<vtrade_gov_needs_entry, vtrade_list::gov_needs>>(state, id);
+	} else if(name == "factory_needs_list") {
+		return make_element_by_type<vtrade_listbox<vtrade_factory_needs_entry, vtrade_list::factory_needs>>(state, id);
+	} else if(name == "pop_needs_list") {
+		return make_element_by_type<vtrade_listbox<vtrade_pop_needs_entry, vtrade_list::pop_needs>>(state, id);
+	} else if(name == "market_activity_list") {
+		return make_element_by_type<vtrade_listbox<vtrade_activity_entry, vtrade_list::activity>>(state, id);
+	} else if(name == "stockpile_list") {
+		return make_element_by_type<vtrade_listbox<vtrade_stockpile_entry, vtrade_list::stockpile>>(state, id);
+	} else if(name == "common_market_list") {
+		return make_element_by_type<vtrade_listbox<vtrade_market_entry, vtrade_list::market>>(state, id);
+	} else if(name == "trade_details") {
+		auto ptr = make_element_by_type<trade_details_window>(state, id);
+		details_win = ptr.get();
+		return ptr;
+	}
+	return nullptr;
+}
+
+message_result vanilla_trade_window::get(sys::state& state, Cyto::Any& payload) noexcept {
+	if(payload.holds_type<dcon::commodity_id>()) {
+		payload.emplace<dcon::commodity_id>(commodity_id);
+		return message_result::consumed;
+	} else if(payload.holds_type<trade_details_open_window>()) {
+		commodity_id = any_cast<trade_details_open_window>(payload).commodity_id;
+		if(trade_flow_win) {
+			trade_flow_win->set_visible(state, true);
+			trade_flow_win->impl_on_update(state);
+		}
+		return message_result::consumed;
+	} else if(payload.holds_type<trade_details_select_commodity>()) {
+		commodity_id = any_cast<trade_details_select_commodity>(payload).commodity_id;
+		if(details_win) {
+			if(commodity_id)
+				details_win->trade_amount = state.world.nation_get_stockpile_targets(state.local_player_nation, commodity_id);
+			details_win->impl_on_update(state);
+		}
+		return message_result::consumed;
+	} else if(payload.holds_type<dcon::nation_id>()) {
+		payload.emplace<dcon::nation_id>(state.local_player_nation);
+		return message_result::consumed;
+	}
+	return message_result::unseen;
+}
+
 } // namespace ui
