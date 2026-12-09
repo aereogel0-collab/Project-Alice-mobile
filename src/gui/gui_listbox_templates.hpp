@@ -54,6 +54,11 @@ public:
 	message_result test_mouse(sys::state& state, int32_t x, int32_t y, mouse_probe_type type) noexcept override {
 		return (type == mouse_probe_type::scroll && row_contents.size() > row_windows.size()) ? message_result::consumed : message_result::unseen;
 	}
+	int32_t touch_scroll_step() noexcept override {
+		if(row_windows.size() >= 2)
+			return std::abs(int32_t(row_windows[1]->base_data.position.y) - int32_t(row_windows[0]->base_data.position.y));
+		return row_windows.empty() ? 0 : int32_t(row_windows[0]->base_data.size.y);
+	}
 };
 
 template<class RowWinT, class RowConT>

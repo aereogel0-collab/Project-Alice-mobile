@@ -11,6 +11,27 @@
 
 namespace sys {
 
+float touch_scroll_step_at(sys::state& state, int32_t x, int32_t y) {
+	ui::element_base* root_elm = state.current_scene.get_root(state);
+	if(root_elm == nullptr)
+		return 0.0f;
+	auto const scale = state.user_settings.ui_scale;
+	auto const ux = int32_t(float(x) / scale);
+	auto const uy = int32_t(float(y) / scale);
+	auto target = root_elm->impl_probe_mouse(state, ux, uy, ui::mouse_probe_type::scroll).under_mouse;
+	if(target == nullptr)
+		return 0.0f;
+	auto clicked = root_elm->impl_probe_mouse(state, ux, uy, ui::mouse_probe_type::click).under_mouse;
+	for(auto e = clicked; e != nullptr; e = e->parent) {
+		if(e->keeps_touch_drag())
+			return 0.0f;
+		if(e == target)
+			break;
+	}
+	auto const step = target->touch_scroll_step();
+	return step > 0 ? float(step) * scale : -1.0f;
+}
+
 void on_mouse_wheel(sys::state& state, int32_t x, int32_t y, key_modifiers mod, float amount) { // an amount of 1.0 is one "click" of the wheel
 	ui::element_base* root_elm = state.current_scene.get_root(state);
 	auto probe_result = root_elm->impl_probe_mouse(state,

@@ -2218,3 +2218,6 @@ trade_volume_speed_multiplier;Speed mulltiplier
 alice_commodity_shortage;Shortage
 alice_commodity_surplus;Surplus
 vanilla_budget_subsidies;Industrial Subsidies
+vanilla_budget_more_options;More options
+vanilla_budget_back;Back
+vanilla_budget_page2_title;Other budget settings

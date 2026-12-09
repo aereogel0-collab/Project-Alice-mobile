@@ -1788,10 +1788,35 @@ public:
 	}
 };
 
+struct budget_page_toggle {
+	bool page2 = false;
+};
+class budget_page_button : public button_element_base {
+public:
+	bool to_page2 = true;
+	void button_action(sys::state& state) noexcept override {
+		Cyto::Any payload = budget_page_toggle{ to_page2 };
+		if(parent)
+			parent->impl_get(state, payload);
+	}
+};
+// covers page 1 while page 2 is shown, so taps and tooltips don't reach the elements below
+class budget_page_blocker : public element_base {
+public:
+	message_result test_mouse(sys::state& state, int32_t x, int32_t y, mouse_probe_type type) noexcept override {
+		return message_result::consumed;
+	}
+	void render(sys::state& state, int32_t x, int32_t y) noexcept override { }
+};
+
 class budget_window : public window_element_base {
 private:
 	budget_take_loan_window* budget_take_loan_win = nullptr;
 	budget_repay_loan_window* budget_repay_loan_win = nullptr;
+	element_base* page2 = nullptr;
+	element_base* close_btn = nullptr;
+	dcon::gui_def_id main_bg_def{};
+	dcon::gui_def_id take_loan_def{};
 
 public:
 	void on_create(sys::state& state) noexcept override {
@@ -1811,68 +1836,117 @@ public:
 
 		// debt is automatic (vanilla-style), so no debt toggle
 
-		{
-			auto elm = make_element_by_type<domestic_investment_slider>(state, state.ui_state.defs_by_name.find(state.lookup_key("alice_domestic_investment_slider"))->second.definition);
-			add_child_to_front(std::move(elm));
-		}
-		{
-			auto elm = make_element_by_type<simple_text_element_base>(state, state.ui_state.defs_by_name.find(state.lookup_key("alice_domestic_investment_label"))->second.definition);
-			add_child_to_front(std::move(elm));
-		}
-		{
-			auto elm = make_element_by_type<domestic_investment_estimated_text>(state, state.ui_state.defs_by_name.find(state.lookup_key("alice_domestic_investment_value"))->second.definition);
-			add_child_to_front(std::move(elm));
-		}
-
-		{
-			auto elm = make_element_by_type<overseas_maintenance_slider>(state, state.ui_state.defs_by_name.find(state.lookup_key("alice_overseas_maintenance_slider"))->second.definition);
-			add_child_to_front(std::move(elm));
-		}
-		{
-			auto elm = make_element_by_type<simple_text_element_base>(state, state.ui_state.defs_by_name.find(state.lookup_key("alice_overseas_maintenance_label"))->second.definition);
-			add_child_to_front(std::move(elm));
-		}
-		{
-			auto elm = make_element_by_type<overseas_maintenance_estimated_text>(state, state.ui_state.defs_by_name.find(state.lookup_key("alice_overseas_maintenance_value"))->second.definition);
-			add_child_to_front(std::move(elm));
-		}
-
-		// export tariffs, subsidies and stockpile spending (Alice settings without a vanilla slider)
-		auto add_extra = [&](std::string_view label_key, std::string_view label_def, std::unique_ptr<element_base> slider, std::unique_ptr<element_base> value, std::string_view value_def) {
-			auto ld = state.ui_state.defs_by_name.find(state.lookup_key(label_def));
-			if(ld == state.ui_state.defs_by_name.end())
-				return;
-			auto lbl = make_element_by_type<simple_text_element_base>(state, ld->second.definition);
-			lbl->set_text(state, text::produce_simple_string(state, label_key));
-			add_child_to_front(std::move(lbl));
-			add_child_to_front(std::move(slider));
-			add_child_to_front(std::move(value));
+		// page 1 stays vanilla; the Alice-only settings live on a second page
+		auto def_of = [&](std::string_view n) {
+			auto it = state.ui_state.defs_by_name.find(state.lookup_key(n));
+			return it != state.ui_state.defs_by_name.end() ? it->second.definition : dcon::gui_def_id{};
 		};
-		auto def_of = [&](std::string_view n) { return state.ui_state.defs_by_name.find(state.lookup_key(n)); };
-		if(def_of("alice_tariffs_export_slider") != state.ui_state.defs_by_name.end()) {
-			add_extra("alice_budget_tariffs_export", "alice_tariffs_export_label",
-				make_element_by_type<budget_extra_slider<budget_slider_target::tariffs_export>>(state, def_of("alice_tariffs_export_slider")->second.definition),
-				make_element_by_type<budget_extra_value_text<budget_slider_target::tariffs_export>>(state, def_of("alice_tariffs_export_value")->second.definition), "");
-			add_extra("vanilla_budget_subsidies", "alice_subsidies_label",
-				make_element_by_type<budget_extra_slider<budget_slider_target::subsidies>>(state, def_of("alice_subsidies_slider")->second.definition),
-				make_element_by_type<budget_extra_value_text<budget_slider_target::subsidies>>(state, def_of("alice_subsidies_value")->second.definition), "");
-			add_extra("national_stockpile", "alice_stockpile_spending_label",
-				make_element_by_type<budget_extra_slider<budget_slider_target::stockpile_filling>>(state, def_of("alice_stockpile_spending_slider")->second.definition),
-				make_element_by_type<budget_extra_value_text<budget_slider_target::stockpile_filling>>(state, def_of("alice_stockpile_spending_value")->second.definition), "");
+
+		if(auto bdef = take_loan_def; bdef) { // the hidden vanilla "take loan" spot
+			auto more = make_element_by_type<budget_page_button>(state, bdef);
+			more->to_page2 = true;
+			more->set_button_text(state, text::produce_simple_string(state, "vanilla_budget_more_options"));
+			add_child_to_front(std::move(more));
 		}
+
+		auto pg = std::make_unique<container_base>();
+		pg->base_data.position = xy_pair{ 0, 0 };
+		pg->base_data.size = base_data.size;
+		if(auto bg = main_bg_def; bg) // a second sheet of paper over page 1
+			pg->add_child_to_back(make_element_by_type<image_element_base>(state, bg));
+		{
+			auto blocker = std::make_unique<budget_page_blocker>();
+			blocker->base_data.position = xy_pair{ 0, 0 };
+			blocker->base_data.size = base_data.size;
+			pg->add_child_to_front(std::move(blocker));
+		}
+
+		constexpr int16_t col_label = 292;
+		constexpr int16_t col_slider = 452;
+		constexpr int16_t col_value = 672;
+		constexpr int16_t first_row = 120;
+		constexpr int16_t row_gap = 64;
+		int16_t row = 0;
+
+		if(auto ld = def_of("alice_domestic_investment_label"); ld) {
+			auto title = make_element_by_type<simple_text_element_base>(state, ld);
+			title->base_data.position = xy_pair{ col_label, 56 };
+			title->base_data.size.x = 440;
+			title->set_text(state, text::produce_simple_string(state, "vanilla_budget_page2_title"));
+			pg->add_child_to_front(std::move(title));
+		}
+
+		auto add_row = [&](std::string_view label_key, dcon::gui_def_id label_def, std::unique_ptr<element_base> slider, std::unique_ptr<element_base> value) {
+			int16_t y = int16_t(first_row + row * row_gap);
+			++row;
+			if(label_def) {
+				auto lbl = make_element_by_type<simple_text_element_base>(state, label_def);
+				lbl->base_data.position = xy_pair{ col_label, y };
+				if(!label_key.empty())
+					lbl->set_text(state, text::produce_simple_string(state, label_key));
+				pg->add_child_to_front(std::move(lbl));
+			}
+			if(slider) {
+				slider->base_data.position = xy_pair{ col_slider, y };
+				pg->add_child_to_front(std::move(slider));
+			}
+			if(value) {
+				value->base_data.position = xy_pair{ col_value, y };
+				pg->add_child_to_front(std::move(value));
+			}
+		};
+
+		if(def_of("alice_domestic_investment_slider")) {
+			add_row("", def_of("alice_domestic_investment_label"),
+				make_element_by_type<domestic_investment_slider>(state, def_of("alice_domestic_investment_slider")),
+				make_element_by_type<domestic_investment_estimated_text>(state, def_of("alice_domestic_investment_value")));
+		}
+		if(def_of("alice_overseas_maintenance_slider")) {
+			add_row("", def_of("alice_overseas_maintenance_label"),
+				make_element_by_type<overseas_maintenance_slider>(state, def_of("alice_overseas_maintenance_slider")),
+				make_element_by_type<overseas_maintenance_estimated_text>(state, def_of("alice_overseas_maintenance_value")));
+		}
+		if(def_of("alice_tariffs_export_slider")) {
+			add_row("alice_budget_tariffs_export", def_of("alice_tariffs_export_label"),
+				make_element_by_type<budget_extra_slider<budget_slider_target::tariffs_export>>(state, def_of("alice_tariffs_export_slider")),
+				make_element_by_type<budget_extra_value_text<budget_slider_target::tariffs_export>>(state, def_of("alice_tariffs_export_value")));
+			add_row("vanilla_budget_subsidies", def_of("alice_subsidies_label"),
+				make_element_by_type<budget_extra_slider<budget_slider_target::subsidies>>(state, def_of("alice_subsidies_slider")),
+				make_element_by_type<budget_extra_value_text<budget_slider_target::subsidies>>(state, def_of("alice_subsidies_value")));
+			add_row("national_stockpile", def_of("alice_stockpile_spending_label"),
+				make_element_by_type<budget_extra_slider<budget_slider_target::stockpile_filling>>(state, def_of("alice_stockpile_spending_slider")),
+				make_element_by_type<budget_extra_value_text<budget_slider_target::stockpile_filling>>(state, def_of("alice_stockpile_spending_value")));
+		}
+
+		if(auto bdef = take_loan_def; bdef) {
+			auto back = make_element_by_type<budget_page_button>(state, bdef);
+			back->to_page2 = false;
+			back->base_data.position = xy_pair{ int16_t((base_data.size.x - back->base_data.size.x) / 2), 560 };
+			back->set_button_text(state, text::produce_simple_string(state, "vanilla_budget_back"));
+			pg->add_child_to_front(std::move(back));
+		}
+
+		page2 = pg.get();
+		pg->set_visible(state, false);
+		add_child_to_front(std::move(pg));
+		if(close_btn)
+			move_child_to_front(close_btn);
 
 		set_visible(state, false);
 	}
 
 	std::unique_ptr<element_base> make_child(sys::state& state, std::string_view name, dcon::gui_def_id id) noexcept override {
 		if(name == "main_bg") {
+			main_bg_def = id;
 			return make_element_by_type<image_element_base>(state, id);
 		} else if(name == "bg_budget") {
 			return make_element_by_type<opaque_element_base>(state, id);
 		} else if(name == "tariff_mid") {
 			return make_element_by_type<invisible_element>(state, id);
 		} else if(name == "close_button") {
-			return make_element_by_type<generic_close_button>(state, id);
+			auto ptr = make_element_by_type<generic_close_button>(state, id);
+			close_btn = ptr.get();
+			return ptr;
 		} else if(name == "tariffs_percent") {
 			auto ptr = make_element_by_type<budget_tariff_percentage_text>(state, id);
 			ptr->base_data.position.x += int16_t(10); //nudge
@@ -1892,6 +1966,7 @@ public:
 		} else if(name == "givenloans_text") {
 			return make_element_by_type<invisible_element>(state, id);
 		} else if(name == "take_loan") {
+			take_loan_def = id;
 			return make_element_by_type<invisible_element>(state, id);
 		} else if(name == "repay_loan") {
 			return make_element_by_type<invisible_element>(state, id);
@@ -2030,6 +2105,14 @@ public:
 			return message_result::consumed;
 		} else if(payload.holds_type<budget_slider_signal>()) {
 			impl_set(state, payload);
+		} else if(payload.holds_type<budget_page_toggle>()) {
+			if(page2) {
+				page2->set_visible(state, any_cast<budget_page_toggle>(payload).page2);
+				if(close_btn)
+					move_child_to_front(close_btn);
+				impl_on_update(state);
+			}
+			return message_result::consumed;
 		}
 
 		return message_result::unseen;

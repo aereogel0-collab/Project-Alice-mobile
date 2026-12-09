@@ -2147,7 +2147,13 @@ void map_state::on_mouse_wheel(int32_t x, int32_t y, int32_t screen_size_x, int3
 		float amount) {
 	constexpr auto zoom_speed_factor = 15.f;
 
+#ifdef __ANDROID__
+	// a pinch arrives as many small steps, often several per frame: add them up instead of
+	// letting each step replace the previous one (which threw most of the pinch away)
+	zoom_change = std::clamp(zoom_change + (amount / 5.f) * zoom_speed_factor, -60.f, 60.f);
+#else
 	zoom_change = (amount / 5.f) * zoom_speed_factor;
+#endif
 }
 
 void map_state::on_mouse_move(int32_t x, int32_t y, int32_t screen_size_x, int32_t screen_size_y, sys::key_modifiers mod) {

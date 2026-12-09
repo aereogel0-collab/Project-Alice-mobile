@@ -410,6 +410,9 @@ protected:
 	int32_t visually_right_on_line(int32_t line);
 	ui::urect get_edit_bounds(sys::state& state) const;
 public:
+	bool keeps_touch_drag() noexcept override {
+		return true; // dragging selects text
+	}
 	int32_t template_id = -1;
 	bool disabled = false;
 
@@ -873,6 +876,9 @@ protected:
 	scrollbar_slider* slider = nullptr;
 
 public:
+	bool keeps_touch_drag() noexcept override {
+		return true; // dragging moves the slider
+	}
 	image_element_base* left_limit = nullptr;
 	image_element_base* right_limit = nullptr;
 	int32_t stored_value = 0;
@@ -1013,6 +1019,11 @@ public:
 
 	message_result test_mouse(sys::state& state, int32_t x, int32_t y, mouse_probe_type type) noexcept override {
 		return (type == mouse_probe_type::scroll && row_contents.size() > row_windows.size()) ? message_result::consumed : message_result::unseen;
+	}
+	int32_t touch_scroll_step() noexcept override {
+		if(row_windows.size() >= 2)
+			return std::abs(int32_t(row_windows[1]->base_data.position.y) - int32_t(row_windows[0]->base_data.position.y));
+		return row_windows.empty() ? 0 : int32_t(row_windows[0]->base_data.size.y);
 	}
 };
 

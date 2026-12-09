@@ -1095,18 +1095,14 @@ class pop_distribution_piechart : public piechart<T> {
 
 protected:
 	void on_update(sys::state& state) noexcept override {
+		// the overview charts are filled by their pop_distribution_window, which also fills the legend
+		if constexpr(Multiple)
+			return;
+
 		piechart<T>::distribution.clear();
-
 		if(piechart<T>::parent) {
-			if constexpr(Multiple) {
-				//auto& pop_list = get_pop_window_list(state);
-				//for(auto const pop_id : pop_list)
-				//	iterate_one_pop(state, pop_id);
-			} else {
-				iterate_one_pop(state, retrieve<dcon::pop_id>(state, piechart<T>::parent));
-			}
+			iterate_one_pop(state, retrieve<dcon::pop_id>(state, piechart<T>::parent));
 		}
-
 		piechart<T>::update_chart(state);
 	}
 
@@ -1162,9 +1158,61 @@ public:
 	}
 };
 
+// pops currently listed in the population window (defined after population_window)
+inline std::vector<dcon::pop_id> const& get_pop_window_list(sys::state& state);
+
+// totals over every listed pop, weighted by pop size (vanilla overview charts)
+template<typename T>
+void pop_window_distribution(sys::state& state, std::vector<typename piechart<T>::entry>& out) {
+	std::vector<float> acc;
+	auto add = [&](T id, float w) {
+		if(!id || !(w > 0.0f))
+			return;
+		auto i = size_t(id.index());
+		if(i >= acc.size())
+			acc.resize(i + 1, 0.0f);
+		acc[i] += w;
+	};
+	for(auto pop_id : get_pop_window_list(state)) {
+		auto size = state.world.pop_get_size(pop_id);
+		if constexpr(std::is_same_v<T, dcon::issue_option_id>) {
+			for(auto iopt : state.world.in_issue_option)
+				add(iopt.id, pop_demographics::get_demo(state, pop_id, pop_demographics::to_key(state, iopt.id)) * size);
+		} else if constexpr(std::is_same_v<T, dcon::ideology_id>) {
+			for(auto iopt : state.world.in_ideology)
+				add(iopt.id, pop_demographics::get_demo(state, pop_id, pop_demographics::to_key(state, iopt.id)) * size);
+		} else if constexpr(std::is_same_v<T, dcon::political_party_id>) {
+			auto prov_id = state.world.pop_location_get_province(state.world.pop_get_pop_location_as_pop(pop_id));
+			if(!prov_id || state.world.province_get_is_colonial(prov_id))
+				continue;
+			auto owner = state.world.province_get_nation_from_province_ownership(prov_id);
+			auto tag = state.world.nation_get_identity_from_identity_holder(owner);
+			auto start = state.world.national_identity_get_political_party_first(tag).id.index();
+			auto end = start + state.world.national_identity_get_political_party_count(tag);
+			for(int32_t i = start; i < end; i++) {
+				auto pid = T(typename T::value_base_t(i));
+				if(politics::political_party_is_active(state, owner, pid))
+					add(pid, politics::party_total_support(state, pop_id, pid, owner, prov_id));
+			}
+		} else if constexpr(std::is_same_v<T, dcon::culture_id>) {
+			add(state.world.pop_get_culture(pop_id).id, size);
+		} else if constexpr(std::is_same_v<T, dcon::religion_id>) {
+			add(state.world.pop_get_religion(pop_id).id, size);
+		} else if constexpr(std::is_same_v<T, dcon::pop_type_id>) {
+			add(state.world.pop_get_poptype(pop_id).id, size);
+		}
+	}
+	out.clear();
+	for(size_t i = 0; i < acc.size(); ++i) {
+		if(acc[i] > 0.0f)
+			out.emplace_back(T(typename T::value_base_t(i)), acc[i]);
+	}
+}
+
 template<typename T, bool Multiple>
 class pop_distribution_window : public window_element_base {
-	pop_distribution_listbox<T>* distrib_listbox;
+	pop_distribution_listbox<T>* distrib_listbox = nullptr;
+	pop_distribution_piechart<T, Multiple>* chart = nullptr;
 
 public:
 	std::unique_ptr<element_base> make_child(sys::state& state, std::string_view name, dcon::gui_def_id id) noexcept override {
@@ -1185,7 +1233,9 @@ public:
 			}
 			return ptr;
 		} else if(name == "chart") {
-			return make_element_by_type<pop_distribution_piechart<T, Multiple>>(state, id);
+			auto ptr = make_element_by_type<pop_distribution_piechart<T, Multiple>>(state, id);
+			chart = ptr.get();
+			return ptr;
 		} else if(name == "member_names") {
 			auto ptr = make_element_by_type<pop_distribution_listbox<T>>(state, id);
 			distrib_listbox = ptr.get();
@@ -1195,7 +1245,18 @@ public:
 		}
 	}
 	void on_update(sys::state& state) noexcept override {
-
+		if constexpr(Multiple) {
+			if(!chart)
+				return;
+			pop_window_distribution<T>(state, chart->distribution);
+			chart->update_chart(state); // sorts and turns the totals into shares
+			if(distrib_listbox) {
+				distrib_listbox->row_contents.clear();
+				for(auto const& e : chart->distribution)
+					distrib_listbox->row_contents.emplace_back(e.key, e.value);
+				distrib_listbox->update(state);
+			}
+		}
 	}
 };
 
@@ -2540,6 +2601,10 @@ private:
 	}
 
 public:
+	std::vector<dcon::pop_id> const* displayed_pops() const {
+		return country_pop_listbox ? &country_pop_listbox->row_contents : nullptr;
+	}
+
 	void on_create(sys::state& state) noexcept override {
 		window_element_base::on_create(state);
 		set_visible(state, false);
@@ -2797,6 +2862,13 @@ public:
 
 	friend class pop_national_focus_button;
 };
+
+inline std::vector<dcon::pop_id> const& get_pop_window_list(sys::state& state) {
+	static std::vector<dcon::pop_id> const empty;
+	auto w = static_cast<population_window*>(state.ui_state.population_subwindow);
+	auto list = w ? w->displayed_pops() : nullptr;
+	return list ? *list : empty;
+}
 
 
 } // namespace ui

@@ -19,6 +19,7 @@
 //   toque rapido                -> clique esquerdo
 //   segurar parado (~0,5 s)     -> clique direito ao soltar (ordens de movimento etc.)
 //   segurar e depois arrastar   -> caixa de selecao no mapa (arrasto esquerdo)
+//   arrastar sobre uma lista    -> rola a lista com o dedo (decisoes, pops, mensagens...)
 //   arrastar sobre a interface  -> arrasto com o botao esquerdo (barras, janelas)
 //   arrastar sobre o mapa       -> arrasto com o botao do meio (move o mapa)
 //   dois dedos                  -> pinca = zoom (roda do mouse), mover = arrasta o mapa
@@ -588,13 +589,14 @@ void handle_cmd(android_app* app, int32_t cmd) {
 
 constexpr auto long_press_time = std::chrono::milliseconds(500);
 constexpr float touch_slop_dp = 10.f;	// quanto o dedo pode mexer e ainda ser toque/segurar
-constexpr float wheel_clicks_per_doubling = 3.f; // pinca: dobrar a distancia = 3 "cliques" da roda
+constexpr float wheel_clicks_per_doubling = 4.f; // pinca: dobrar a distancia = 4 "cliques" da roda
 
 struct touch_tracker {
 	enum class mode : uint8_t {
 		none,
 		pending,         // dedo encostou; ainda nao se sabe se e toque, segurar ou arrasto
 		left_drag,       // arrasto na interface (botao esquerdo)
+		list_scroll,     // arrasto sobre uma lista: vira cliques da roda (uma linha por vez)
 		map_pan,         // arrasto no mapa (botao do meio)
 		held,            // segurou parado: clique direito ao soltar, ou caixa se arrastar
 		box_select,      // segurou e arrastou no mapa: caixa de selecao (botao esquerdo)
@@ -606,6 +608,8 @@ struct touch_tracker {
 	float start_x = 0.f, start_y = 0.f;
 	float last_x = 0.f, last_y = 0.f;
 	float pinch_last_distance = 0.f;
+	float scroll_step = 0.f;   // pixels de dedo por linha da lista
+	float scroll_accum = 0.f;
 	std::chrono::steady_clock::time_point down_time;
 
 	// so para o feedback visual enquanto o jogo nao esta carregado
@@ -1034,13 +1038,40 @@ int32_t handle_touch(android_app* app, sys::state& state, AInputEvent* event) {
 				break;
 			// virou arrasto: comeca no ponto onde o dedo encostou
 			auto const sx = int32_t(touch.start_x), sy = int32_t(touch.start_y);
-			if(touch_is_over_ui(state)) {
+			float list_step = 0.f;
+			if(touch_is_over_ui(state) && std::abs(y - touch.start_y) > std::abs(x - touch.start_x))
+				dispatch_to_game(state, [&] { list_step = sys::touch_scroll_step_at(state, sx, sy); });
+			if(list_step != 0.f) {
+				// arrasto vertical sobre uma lista: o "cursor" fica onde o dedo encostou (a lista continua
+				// sob ele) e cada altura de linha arrastada vira um clique da roda
+				touch.scroll_step = list_step > 0.f ? std::max(list_step, touch_slop_px(app)) : 4.f * touch_slop_px(app);
+				touch.scroll_accum = 0.f;
+				touch.last_x = touch.start_x;
+				touch.last_y = touch.start_y;
+				touch.current = touch_tracker::mode::list_scroll;
+			} else if(touch_is_over_ui(state)) {
 				game_lbutton(state, sx, sy, true, mod);
 				touch.current = touch_tracker::mode::left_drag;
 			} else {
 				game_mbutton(state, sx, sy, true, mod);
 				touch.current = touch_tracker::mode::map_pan;
 			}
+		}
+		if(touch.current == touch_tracker::mode::list_scroll) {
+			touch.scroll_accum += y - touch.last_y;
+			touch.last_x = x;
+			touch.last_y = y;
+			auto const sx = int32_t(touch.start_x), sy = int32_t(touch.start_y);
+			// dedo descendo = conteudo desce = volta para o comeco da lista (roda para cima)
+			while(touch.scroll_accum >= touch.scroll_step) {
+				game_wheel(state, sx, sy, 1.f, mod);
+				touch.scroll_accum -= touch.scroll_step;
+			}
+			while(touch.scroll_accum <= -touch.scroll_step) {
+				game_wheel(state, sx, sy, -1.f, mod);
+				touch.scroll_accum += touch.scroll_step;
+			}
+			break;
 		}
 		if(touch.current == touch_tracker::mode::left_drag || touch.current == touch_tracker::mode::map_pan
 			|| touch.current == touch_tracker::mode::box_select) {

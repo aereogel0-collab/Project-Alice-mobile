@@ -74,6 +74,14 @@ public:
 	virtual message_result impl_on_rbutton_down(sys::state& state, int32_t x, int32_t y, sys::key_modifiers mods) noexcept;
 	virtual message_result impl_on_key_down(sys::state& state, sys::virtual_key key, sys::key_modifiers mods) noexcept;
 	virtual message_result impl_on_scroll(sys::state& state, int32_t x, int32_t y, float amount, sys::key_modifiers mods) noexcept;
+	// touch drag scrolling: height in UI units of one scroll step (one list row), 0 if unknown
+	virtual int32_t touch_scroll_step() noexcept {
+		return 0;
+	}
+	// a touch drag starting on this element (or its children) acts as a held mouse button instead of scrolling
+	virtual bool keeps_touch_drag() noexcept {
+		return false;
+	}
 	virtual message_result impl_on_mouse_move(sys::state& state, int32_t x, int32_t y, sys::key_modifiers mods) noexcept;
 	virtual void impl_on_update(sys::state& state) noexcept;
 	message_result impl_get(sys::state& state, Cyto::Any& payload) noexcept;
