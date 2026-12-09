@@ -1930,6 +1930,9 @@ std::unique_ptr<element_base> production_window::make_child(sys::state& state, s
 	if(name == "main_bg") {
 		return make_element_by_type<image_element_base>(state, id);
 	} else if(name == "table_production_methods") {
+		// vanilla goods tab: no extra production-methods table
+		return make_element_by_type<invisible_element>(state, id);
+	} else if(name == "table_production_methods_alice_unused") {
 		std::vector<table::column<dcon::factory_type_id>> columns = {
 			factory_type_name,
 			factory_type_cost,

@@ -1731,10 +1731,7 @@ public:
 		win101->set_visible(state, false);
 		add_child_to_front(std::move(win101));
 
-		{
-			auto elm = make_element_by_type<enable_debt_toggle>(state, state.ui_state.defs_by_name.find(state.lookup_key("alice_debt_checkbox"))->second.definition);
-			add_child_to_front(std::move(elm));
-		}
+		// debt is automatic (vanilla-style), so no debt toggle
 
 		{
 			auto elm = make_element_by_type<domestic_investment_slider>(state, state.ui_state.defs_by_name.find(state.lookup_key("alice_domestic_investment_slider"))->second.definition);

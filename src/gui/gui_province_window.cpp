@@ -793,10 +793,8 @@ public:
 		}
 		else if(name == "alice_toggle_administration") {
 			return make_element_by_type<province_toggle_administration_button>(state, id);
-		} else if(name == "province_victory_points_icon") {
-			return make_element_by_type<image_element_base>(state, id);
-		} else if(name == "province_victory_points") {
-			return make_element_by_type<province_victory_points_text>(state, id);
+		} else if(name == "province_victory_points_icon" || name == "province_victory_points") {
+			return make_element_by_type<invisible_element>(state, id);
 		} else if(name == "alice_take_province") {
 			return make_element_by_type<province_take_province_button>(state, id);
 		} else if(name == "alice_grant_province") {
@@ -2632,12 +2630,9 @@ std::unique_ptr<element_base> province_view_window::make_child(sys::state& state
 		factories_window->set_visible(state, false);
 		factories_window->base_data.position.x = base_data.position.x + base_data.size.x + 60;
 		return ptr;
-	} else if(name == "toggle-economy-province") {
-		return make_element_by_type<economy_data_toggle>(state, id);
-	} else if(name == "toggle-tiles-province") {
-		return make_element_by_type<province_tiles_toggle>(state, id);
-	} else if(name == "toggle-market-province") {
-		return make_element_by_type<province_market_toggle>(state, id);
+	} else if(name == "toggle-economy-province" || name == "toggle-tiles-province" || name == "toggle-market-province") {
+		// vanilla province view: no Alice economy/tiles/market overlay toggles
+		return make_element_by_type<invisible_element>(state, id);
 	} else {
 		return nullptr;
 	}
