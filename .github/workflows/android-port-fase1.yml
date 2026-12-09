@@ -31,6 +31,8 @@ env:
   ANDROID_PLATFORM: "30" # Android 11 (os presets android-arm64* usam o mesmo valor)
   PRESET: ${{ inputs.preset || 'android-arm64-release' }}
   # push no branch vanilla publica um release automaticamente
+  # branch vanilla publica como Victoria II
+  APK_NOME: ${{ github.ref_name == 'vanilla' && 'Victoria-II.apk' || 'ProjectAlice-Android-arm64.apk' }}
   RELEASE_TAG_EFETIVA: ${{ inputs.release_tag || (github.event_name == 'push' && format('vanilla-{0}', github.run_number)) || '' }}
 
 jobs:
@@ -173,7 +175,7 @@ jobs:
       # que sempre baixa o APK do release mais recente
       - name: Preparar o APK para o release
         if: ${{ env.RELEASE_TAG_EFETIVA != '' }}
-        run: cp android/app/build/outputs/apk/debug/app-debug.apk ProjectAlice-Android-arm64.apk
+        run: cp android/app/build/outputs/apk/debug/app-debug.apk "$APK_NOME"
 
       - name: Publicar o release no GitHub
         if: ${{ env.RELEASE_TAG_EFETIVA != '' }}
@@ -181,11 +183,11 @@ jobs:
         with:
           tag_name: ${{ env.RELEASE_TAG_EFETIVA }}
           target_commitish: ${{ github.sha }}
-          name: Project Alice Android ${{ env.RELEASE_TAG_EFETIVA }}
+          name: ${{ github.ref_name == 'vanilla' && 'Victoria II' || 'Project Alice Android' }} ${{ env.RELEASE_TAG_EFETIVA }}
           body_path: android/release-notes.md
           # release normal (nao pre-release): o link "releases/latest" ignora pre-releases
           make_latest: true
-          files: ProjectAlice-Android-arm64.apk
+          files: ${{ env.APK_NOME }}
 
       - name: Publicar o log do build (sempre, mesmo se falhar)
         if: always()

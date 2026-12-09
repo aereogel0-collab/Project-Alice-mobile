@@ -1,8 +1,15 @@
-<svg 
-	xmlns = "http://www.w3.org/2000/svg"
-	viewBox = "0 0 [[W;1000;0]] [[H;1000;0]] " 
-	width = "[[W;1000;0]]" 
-	height = "[[H;1000;0]]" >  
-	
-	<rect fill="#fef7f0" x="0" y="0" width="[[W;1000;0]]" height="[[H;1000;0]]" />
+<svg
+ xmlns = "http://www.w3.org/2000/svg"
+ viewBox = "0 0 [[W;1000;0.0000000]] [[H;1000;0.0000000]] "
+ width = "[[W;1000;0.0000000]]"
+ height = "[[H;1000;0.0000000]]" >
+ <image href="v2sec_c.png" x="[[P;8;0.0000000]]" y="[[P;19;0.0000000]]" width="[[W;1000;-1000.0000000]]" height="[[H;1000;-1437.50000000]]" preserveAspectRatio="none" />
+ <image href="v2sec_t.png" x="[[P;8;0.0000000]]" y="0" width="[[W;1000;-1000.0000000]]" height="[[P;19;0.0000000]]" preserveAspectRatio="none" />
+ <image href="v2sec_b.png" x="[[P;8;0.0000000]]" y="[[H;1000;-250.0000000]]" width="[[W;1000;-1000.0000000]]" height="[[P;4;0.0000000]]" preserveAspectRatio="none" />
+ <image href="v2sec_l.png" x="0" y="[[P;19;0.0000000]]" width="[[P;8;0.0000000]]" height="[[H;1000;-1437.50000000]]" preserveAspectRatio="none" />
+ <image href="v2sec_r.png" x="[[W;1000;-500.0000000]]" y="[[P;19;0.0000000]]" width="[[P;8;0.0000000]]" height="[[H;1000;-1437.50000000]]" preserveAspectRatio="none" />
+ <image href="v2sec_tl.png" x="0" y="0" width="[[P;8;0.0000000]]" height="[[P;19;0.0000000]]" preserveAspectRatio="none" />
+ <image href="v2sec_tr.png" x="[[W;1000;-500.0000000]]" y="0" width="[[P;8;0.0000000]]" height="[[P;19;0.0000000]]" preserveAspectRatio="none" />
+ <image href="v2sec_bl.png" x="0" y="[[H;1000;-250.0000000]]" width="[[P;8;0.0000000]]" height="[[P;4;0.0000000]]" preserveAspectRatio="none" />
+ <image href="v2sec_br.png" x="[[W;1000;-500.0000000]]" y="[[H;1000;-250.0000000]]" width="[[P;8;0.0000000]]" height="[[P;4;0.0000000]]" preserveAspectRatio="none" />
 </svg>

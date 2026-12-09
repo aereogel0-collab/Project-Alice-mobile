@@ -70,6 +70,8 @@ void piechart<T>::on_create(sys::state& state) noexcept {
 
 template<class T>
 void piechart<T>::update_chart(sys::state& state) {
+	// negative or NaN slices would overflow the chart texture: drop them
+	distribution.erase(std::remove_if(distribution.begin(), distribution.end(), [](auto const& e) { return !(e.value > 0.0f); }), distribution.end());
 	std::sort(distribution.begin(), distribution.end(), [](auto const& a, auto const& b) { return a.value > b.value; });
 	float total = 0.0f;
 	for(auto& e : distribution) {
@@ -79,7 +81,7 @@ void piechart<T>::update_chart(sys::state& state) {
 
 	if(total != 0.0f) {
 		for(auto& e : distribution) {
-			auto ivalue = int32_t(e.value * float(resolution) / total);
+			auto ivalue = std::clamp(int32_t(e.value * float(resolution) / total), int32_t(0), int32_t(resolution));
 			e.slices = uint8_t(ivalue);
 			e.value /= total;
 			int_total += ivalue;
@@ -107,6 +109,8 @@ void piechart<T>::update_chart(sys::state& state) {
 		uint32_t color = ogl::get_ui_color<T>(state, e.key);
 		auto slice_count = size_t(e.slices);
 
+		if(i + slice_count > size_t(resolution))
+			slice_count = size_t(resolution) > i ? size_t(resolution) - i : 0;
 		for(size_t j = 0; j < slice_count; j++) {
 			data_texture.data[(i + j) * channels] = uint8_t(color & 0xFF);
 			data_texture.data[(i + j) * channels + 1] = uint8_t(color >> 8 & 0xFF);

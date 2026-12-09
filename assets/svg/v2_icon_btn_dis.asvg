@@ -1,0 +1,15 @@
+<svg
+ xmlns = "http://www.w3.org/2000/svg"
+ viewBox = "0 0 [[W;1000;0.0000000]] [[H;1000;0.0000000]] "
+ width = "[[W;1000;0.0000000]]"
+ height = "[[H;1000;0.0000000]]" >
+ <defs>
+ <linearGradient id="g" x1="0" y1="0" x2="0" y2="1">
+  <stop offset="0" stop-color="#6e6a62" />
+  <stop offset="1" stop-color="#46423c" />
+ </linearGradient>
+ </defs>
+ <rect x="[[P;0.5;0.0000000]]" y="[[P;0.5;0.0000000]]" width="[[W;1000;-62.50000000]]" height="[[H;1000;-62.50000000]]" rx="[[P;3;0.0000000]]" fill="url(#g)" stroke="#1e140b" stroke-width="[[P;1;0.0000000]]" />
+ <rect x="[[P;1.5;0.0000000]]" y="[[P;1.5;0.0000000]]" width="[[W;1000;-187.50000000]]" height="[[H;1000;-187.50000000]]" rx="[[P;2;0.0000000]]" fill="none" stroke="#8f897c" stroke-width="[[P;1;0.0000000]]" />
+ <rect x="[[P;3;0.0000000]]" y="[[P;2.5;0.0000000]]" width="[[W;1000;-375.0000000]]" height="[[P;1;0.0000000]]" fill="#b8b2a4" fill-opacity="0.5" />
+</svg>

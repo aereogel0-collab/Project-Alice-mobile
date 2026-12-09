@@ -385,8 +385,9 @@ public:
 
 		auto produced = economy::supply(state, state.local_player_nation, com);
 
-		if(produced >= total) {
-			distribution.emplace_back(state.culture_definitions.laborers, total - produced);
+		// whatever is produced beyond the tracked sources is the laborers' share
+		if(produced > total) {
+			distribution.emplace_back(state.culture_definitions.laborers, produced - total);
 		}
 		update_chart(state);
 	}
