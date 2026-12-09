@@ -173,6 +173,7 @@ effect_body
 	tech_school                     value       text                member_fn
 	government                      value       text                member_fn
 	treasury                        value       float               member_fn
+	treasury_percentage             value       float               member_fn
 	war_exhaustion                  value       float               member_fn
 	diplo_points                  value       float               member_fn
 	prestige                        value       float               member_fn

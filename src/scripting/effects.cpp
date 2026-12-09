@@ -1943,6 +1943,15 @@ uint32_t ef_treasury(EFFECT_PARAMTERS) {
 		ws.world.nation_set_treasury(trigger::to_nation(primary_slot), std::max(0.0f, t + amount));
 	return 0;
 }
+uint32_t ef_treasury_percentage(EFFECT_PARAMTERS) {
+	auto fraction = trigger::read_float_from_payload(tval + 1);
+	assert(std::isfinite(fraction));
+	auto n = trigger::to_nation(primary_slot);
+	auto t = ws.world.nation_get_treasury(n);
+	if(t > 0.0f)
+		ws.world.nation_set_treasury(n, std::max(0.0f, t + t * fraction));
+	return 0;
+}
 uint32_t ef_suppression_points(EFFECT_PARAMTERS) {
 	auto amount = trigger::read_float_from_payload(tval + 1);
 	assert(std::isfinite(amount));

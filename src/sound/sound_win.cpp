@@ -620,6 +620,9 @@ audio_instance& get_random_province_select_sound(sys::state& state) {
 void play_new_track(sys::state& state) {
 	state.sound_ptr->play_new_track(state);
 }
+void play_music_file(sys::state& state, native_string const& file) {
+	// event music is only wired up for the Android/Linux audio backend
+}
 void play_next_track(sys::state& state) {
 	state.sound_ptr->play_next_track(state);
 }

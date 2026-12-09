@@ -47,6 +47,7 @@ void sound_impl::override_sound(std::optional<ma_sound>& sound, audio_instance& 
 
 void sound_impl::play_music(int32_t track, float volume) {
 	current_music = track;
+	special_track.clear();
 
 	audio_instance audio{};
 	audio.filename = music_list[track].filename.c_str();
@@ -424,8 +425,20 @@ void play_previous_track(sys::state& state) {
 	state.sound_ptr->play_previous_track(state);
 }
 
+void play_music_file(sys::state& state, native_string const& file) {
+	if(!state.sound_ptr || file.empty())
+		return;
+	audio_instance audio{};
+	audio.set_file(file);
+	state.sound_ptr->current_music = -1;
+	state.sound_ptr->special_track = file;
+	state.sound_ptr->override_sound(state.sound_ptr->music, audio, state.user_settings.master_volume * state.user_settings.music_volume);
+}
+
 native_string get_current_track_name(sys::state& state) {
-	if(state.sound_ptr->music.has_value())
+	if(!state.sound_ptr->special_track.empty())
+		return state.sound_ptr->special_track;
+	if(state.sound_ptr->music.has_value() && state.sound_ptr->current_music >= 0 && state.sound_ptr->current_music < int32_t(state.sound_ptr->music_list.size()))
 		return state.sound_ptr->music_list[state.sound_ptr->current_music].filename;
 	return "";
 }

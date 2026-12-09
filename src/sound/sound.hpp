@@ -36,6 +36,8 @@ void resume_all(sys::state& state);
 // recieving a notification via a windows event that the current track could be complete
 void update_music_track(sys::state& state);
 void play_new_track(sys::state& state);
+// stops the current song and plays this file once; the normal playlist resumes when it ends
+void play_music_file(sys::state& state, native_string const& file);
 void play_next_track(sys::state& state);
 void play_previous_track(sys::state& state);
 native_string get_current_track_name(sys::state& state);

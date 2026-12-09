@@ -2136,6 +2136,19 @@ uint32_t ef_diplo_points(EFFECT_DISPLAY_PARAMS) {
 	}
 	return 0;
 }
+uint32_t ef_treasury_percentage(EFFECT_DISPLAY_PARAMS) {
+	auto fraction = trigger::read_float_from_payload(tval + 1);
+	auto t = ws.world.nation_get_treasury(trigger::to_nation(primary_slot));
+	{
+		auto box = text::open_layout_box(layout, indentation);
+		display_value(text::fp_percentage{ fraction }, true, ws, layout, box);
+		text::add_to_layout_box(ws, layout, box, std::string_view{ " of the treasury (" });
+		text::add_to_layout_box(ws, layout, box, text::fp_currency{ t > 0.0f ? t * fraction : 0.0f });
+		text::add_to_layout_box(ws, layout, box, std::string_view{ ")" });
+		text::close_layout_box(layout, box);
+	}
+	return 0;
+}
 uint32_t ef_suppression_points(EFFECT_DISPLAY_PARAMS) {
 	auto amount = trigger::read_float_from_payload(tval + 1);
 
@@ -7349,6 +7362,7 @@ ef_change_party_position, //EFFECT_BYTECODE_ELEMENT(0x01BF, change_party_positio
 ef_diplo_points, //EFFECT_BYTECODE_ELEMENT(0x01C0, diplo_points, 2)
 ef_suppression_points, // EFFECT_BYTECODE_ELEMENT(0x01C1, suppression_points, 2)
 ef_change_factory_limit, // EFFECT_BYTECODE_ELEMENT(0x01C2, change_factory_limit, 2)
+ef_treasury_percentage, // EFFECT_BYTECODE_ELEMENT(0x01C3, treasury_percentage, 2)
 
 //
 // SCOPES

@@ -1393,7 +1393,21 @@ void new_event_window_1(sys::state& state, event_data_wrapper& dat, event_pool_s
 	}
 }
 
+// Event soundtracks: if <game folder>/event_music/<event id>.mp3 exists, the current song stops
+// and that file plays in full when the event pops up for the player
+static void play_event_music(sys::state& state, int32_t event_id) {
+	if(event_id <= 0)
+		return;
+	auto root = simple_fs::get_root(state.common_fs);
+	auto dir = simple_fs::open_directory(root, NATIVE("event_music"));
+	auto file = simple_fs::peek_file(dir, simple_fs::utf8_to_native(std::to_string(event_id) + ".mp3"));
+	if(file)
+		sound::play_music_file(state, simple_fs::get_full_name(*file));
+}
+
 void new_event_window(sys::state& state, event_data_wrapper dat) {
+	if(std::holds_alternative<event::pending_human_f_n_event>(dat))
+		play_event_music(state, int32_t(state.world.free_national_event_get_legacy_id(std::get<event::pending_human_f_n_event>(dat).e)));
 	auto slot = event_pool_slot::country;
 	if(std::holds_alternative<event::pending_human_n_event>(dat)) {
 		slot = event_pool_slot::country;

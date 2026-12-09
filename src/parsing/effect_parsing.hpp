@@ -1104,6 +1104,16 @@ struct effect_body {
 			return;
 		}
 	}
+	void treasury_percentage(association_type t, float value, error_handler& err, int32_t line, effect_building_context& context) {
+		if(context.main_slot == trigger::slot_contents::nation) {
+			context.compiled_effect.push_back(uint16_t(effect::treasury_percentage));
+			context.add_float_to_payload(value);
+		} else {
+			err.accumulated_errors +=
+				"treasury_percentage effect used in an incorrect scope type " + slot_contents_to_string(context.main_slot) + " (" + err.file_name + ", line " + std::to_string(line) + ")\n";
+			return;
+		}
+	}
 	void war_exhaustion(association_type t, float value, error_handler& err, int32_t line, effect_building_context& context) {
 		if(context.main_slot == trigger::slot_contents::nation) {
 			context.compiled_effect.push_back(uint16_t(effect::war_exhaustion));

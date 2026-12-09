@@ -82,6 +82,7 @@ public:
 	int32_t last_music = -1;
 	int32_t first_music = -1;
 	int32_t current_music = -1;
+	native_string special_track; // file playing outside the playlist (event music)
 
 	sound_impl();
 	~sound_impl();
