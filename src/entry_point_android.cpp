@@ -172,7 +172,7 @@ bool extract_alice_assets() {
 		return true;
 	}
 
-	show_progress("Preparando os arquivos do Project Alice...");
+	show_progress("Preparing the game files...");
 	// a lista antiga sai primeiro: se a extracao for interrompida, recomeca na proxima vez
 	unlink(extracted_manifest_path.c_str());
 
@@ -248,10 +248,10 @@ bool has_subdirectory_caseless(std::string const& base, char const* name) {
 std::string check_game_folder(std::string const& path) {
 	DIR* d = opendir(path.c_str());
 	if(!d)
-		return "Nao foi possivel abrir a pasta " + path + " (falta a permissao de acesso a arquivos?).";
+		return "Could not open the folder " + path + " (is the file access permission missing?).";
 	closedir(d);
 	if(!has_subdirectory_caseless(path, "common") || !has_subdirectory_caseless(path, "map") || !has_subdirectory_caseless(path, "gfx"))
-		return "A pasta " + path + " nao parece ser a do Victoria 2 (faltam as pastas common, map ou gfx).";
+		return "The folder " + path + " does not look like Victoria 2 (the common, map or gfx folders are missing).";
 	return "";
 }
 
@@ -489,9 +489,9 @@ void need_folder(std::string const& reason) {
 }
 
 void run_loader() {
-	show_progress("Abrindo o Project Alice...");
+	show_progress("Opening Victoria II...");
 	if(!extract_alice_assets()) {
-		fail("Nao foi possivel preparar os arquivos do Project Alice (sem espaco livre?).");
+		fail("Could not prepare the game files (out of storage space?).");
 		return;
 	}
 
@@ -530,16 +530,16 @@ void run_loader() {
 	check_scenario_folder();
 	find_scenario_file();
 	if(selected_scenario_file.empty()) {
-		show_progress("Montando o cenário do Victoria 2.\nIsso só acontece na primeira vez e pode levar vários minutos.");
+		show_progress("Building the Victoria 2 scenario.\nThis only happens the first time and can take several minutes.");
 		if(!build_scenario_file()) {
-			fail("Nao foi possivel montar o cenario. Veja scenario_errors.log na pasta do app.");
+			fail("Could not build the scenario. See scenario_errors.log in the app folder.");
 			return;
 		}
 	}
 
-	show_progress("Carregando o cenário...");
+	show_progress("Loading the scenario...");
 	if(!sys::try_read_scenario_and_save_file(game_state, selected_scenario_file)) {
-		fail("O arquivo de cenario nao pode ser lido.");
+		fail("The scenario file could not be read.");
 		return;
 	}
 	LAUNCHER_LOGI("cenario carregado: %s", selected_scenario_file.c_str());
@@ -554,7 +554,7 @@ void run_loader() {
 	game_state.win_ptr->first_run_defaults = !has_saved_settings;
 	ui::populate_definitions_map(game_state);
 
-	show_progress("Iniciando o jogo...");
+	show_progress("Starting the game...");
 	status.store(load_status::ready);
 	wake_main_loop();
 }

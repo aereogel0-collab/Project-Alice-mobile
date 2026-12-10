@@ -75,6 +75,9 @@ public class AliceActivity extends NativeActivity {
 		super.onCreate(savedInstanceState);
 		hideSystemBars();
 		prefs = getSharedPreferences("alice_android", MODE_PRIVATE);
+		// battery: 30 FPS is the default now, set once for older installs too (60 stays selectable in the menu)
+		if(!prefs.getBoolean("fps_default_30", false))
+			prefs.edit().putInt("fps_limit", 30).putBoolean("fps_default_30", true).apply();
 		nativeSetSetting("render_scale", renderScale());
 		nativeSetSetting("map_scale", mapScale());
 		nativeSetSetting("fps_limit", fpsLimit());
@@ -99,7 +102,7 @@ public class AliceActivity extends NativeActivity {
 	}
 
 	private int fpsLimit() {
-		return prefs.getInt("fps_limit", 60);
+		return prefs.getInt("fps_limit", 30);
 	}
 
 	private boolean economyOn() {
@@ -113,7 +116,7 @@ public class AliceActivity extends NativeActivity {
 	 * depois, aqui ou nas opcoes do jogo.
 	 */
 	private void setEconomy(boolean on) {
-		int fps = on ? 30 : 60;
+		int fps = 30; // 30 FPS is the default either way (battery); 60 can be picked in the menu
 		int map = on ? 50 : 75;
 		prefs.edit().putBoolean("economy", on).putInt("fps_limit", fps).putInt("screen_scale", 100).putInt("map_scale", map).apply();
 		nativeSetSetting("fps_limit", fps);
@@ -154,18 +157,18 @@ public class AliceActivity extends NativeActivity {
 		if(isFinishing())
 			return;
 		String[] items = {
-			"Modo econômico: " + (economyOn() ? "ligado" : "desligado"),
-			"Contador de desempenho: " + (perfCounterOn ? "ligado" : "desligado"),
-			"Resolução da interface: " + renderScale() + "%",
-			"Resolução do mapa: " + mapScale() + "%",
-			"Limite de quadros: " + fpsLimit() + " FPS",
-			"Desenhar menos com o jogo pausado: " + (idleSaverOn() ? "sim" : "não"),
-			"Ritmo de quadros regular: " + (framePacingOn() ? "ligado" : "desligado"),
-			"Vibrar no toque longo: " + (hapticOn() ? "sim" : "não"),
-			"Mods: " + (chosenMods().isEmpty() ? "nenhum (jogo base)" : chosenMods().size() + " escolhido(s)")
+			"Economy mode: " + (economyOn() ? "on" : "off"),
+			"Performance counter: " + (perfCounterOn ? "on" : "off"),
+			"Interface resolution: " + renderScale() + "%",
+			"Map resolution: " + mapScale() + "%",
+			"Frame rate limit: " + fpsLimit() + " FPS",
+			"Battery saver when not touching: " + (idleSaverOn() ? "on" : "off"),
+			"Smooth frame pacing: " + (framePacingOn() ? "on" : "off"),
+			"Vibrate on long press: " + (hapticOn() ? "on" : "off"),
+			"Mods: " + (chosenMods().isEmpty() ? "none (base game)" : chosenMods().size() + " chosen")
 		};
 		AlertDialog dialog = new AlertDialog.Builder(this)
-			.setTitle("Ajustes do Android")
+			.setTitle("Android settings")
 			.setItems(items, (d, which) -> {
 				switch(which) {
 				case 0:
@@ -176,10 +179,10 @@ public class AliceActivity extends NativeActivity {
 					nativeSetSetting("perf_counter", perfCounterOn ? 1 : 0);
 					break;
 				case 2:
-					showScaleDialog("Resolução da interface", "screen_scale", "render_scale", renderScale(), 100);
+					showScaleDialog("Interface resolution", "screen_scale", "render_scale", renderScale(), 100);
 					return;
 				case 3:
-					showScaleDialog("Resolução do mapa", "map_scale", "map_scale", mapScale(), 75);
+					showScaleDialog("Map resolution", "map_scale", "map_scale", mapScale(), 75);
 					return;
 				case 4:
 					int fps = fpsLimit() == 60 ? 30 : 60;
@@ -203,7 +206,7 @@ public class AliceActivity extends NativeActivity {
 				}
 				showSettingsDialog(); // mostra o valor novo
 			})
-			.setNegativeButton("Fechar", null)
+			.setNegativeButton("Close", null)
 			.create();
 		showWithoutSystemBars(dialog);
 	}
@@ -258,7 +261,7 @@ public class AliceActivity extends NativeActivity {
 		if(mods.isEmpty()) {
 			AlertDialog dialog = new AlertDialog.Builder(this)
 				.setTitle("Mods")
-				.setMessage("Nenhum mod encontrado na pasta mod do Victoria 2. Copie os mods (o arquivo .mod e a pasta dele) para lá.")
+				.setMessage("No mods found in the Victoria 2 mod folder. Copy the mods there (the .mod file and its folder).")
 				.setPositiveButton("OK", (d, w) -> showSettingsDialog())
 				.create();
 			showWithoutSystemBars(dialog);
@@ -272,7 +275,7 @@ public class AliceActivity extends NativeActivity {
 		AlertDialog dialog = new AlertDialog.Builder(this)
 			.setTitle("Mods")
 			.setMultiChoiceItems(labels, checked, (d, which, isChecked) -> checked[which] = isChecked)
-			.setPositiveButton("Salvar", (d, w) -> {
+			.setPositiveButton("Save", (d, w) -> {
 				StringBuilder sb = new StringBuilder();
 				for(int i = 0; i < labels.length; ++i) {
 					if(checked[i])
@@ -281,17 +284,17 @@ public class AliceActivity extends NativeActivity {
 				try {
 					Files.write(modsConfigFile().toPath(), sb.toString().getBytes(StandardCharsets.ISO_8859_1));
 				} catch(Exception e) {
-					Toast.makeText(this, "Não foi possível salvar a escolha de mods.", Toast.LENGTH_LONG).show();
+					Toast.makeText(this, "Could not save the mod choice.", Toast.LENGTH_LONG).show();
 					return;
 				}
 				AlertDialog info = new AlertDialog.Builder(this)
 					.setTitle("Mods")
-					.setMessage("Os mods valem a partir da próxima vez que o app abrir. Feche o app e abra de novo. Na primeira vez com essa combinação de mods o cenário é montado de novo, o que leva alguns minutos. Mods dos quais um escolhido depende entram junto.")
+					.setMessage("The mods take effect the next time the app opens: close it and open it again. The first time with this mod combination the scenario is rebuilt, which takes a few minutes. Mods that a chosen mod depends on are included too.")
 					.setPositiveButton("OK", null)
 					.create();
 				showWithoutSystemBars(info);
 			})
-			.setNegativeButton("Voltar", (d, w) -> showSettingsDialog())
+			.setNegativeButton("Back", (d, w) -> showSettingsDialog())
 			.create();
 		showWithoutSystemBars(dialog);
 	}
@@ -301,7 +304,7 @@ public class AliceActivity extends NativeActivity {
 		int checked = 0;
 		for(int i = 0; i < RENDER_SCALES.length; ++i) {
 			int v = RENDER_SCALES[i];
-			labels[i] = v + "%" + (v == standard ? " (padrão)" : v == 50 ? " (mais rápido)" : v == 100 ? " (mais nítido)" : "");
+			labels[i] = v + "%" + (v == standard ? " (default)" : v == 50 ? " (fastest)" : v == 100 ? " (sharpest)" : "");
 			if(v == current)
 				checked = i;
 		}
@@ -313,7 +316,7 @@ public class AliceActivity extends NativeActivity {
 				d.dismiss();
 				showSettingsDialog();
 			})
-			.setNegativeButton("Voltar", (d, which) -> showSettingsDialog())
+			.setNegativeButton("Back", (d, which) -> showSettingsDialog())
 			.create();
 		showWithoutSystemBars(dialog);
 	}
@@ -350,7 +353,7 @@ public class AliceActivity extends NativeActivity {
 			if(Environment.isExternalStorageManager()) {
 				launchFolderPicker();
 			} else {
-				showFolderDialog("Sem a permissao \"Acesso a todos os arquivos\" o jogo nao consegue ler a pasta do Victoria 2.");
+				showFolderDialog("Without the \"All files access\" permission the game cannot read the Victoria 2 folder.");
 			}
 		}
 	}
@@ -500,13 +503,13 @@ public class AliceActivity extends NativeActivity {
 			layout.addView(input, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 			final boolean[] answered = { false };
 			AlertDialog dialog = new AlertDialog.Builder(this)
-				.setTitle("Digitar texto")
+				.setTitle("Type text")
 				.setView(layout)
 				.setPositiveButton("OK", (d, which) -> {
 					answered[0] = true;
 					nativeOnTextResult(input.getText().toString());
 				})
-				.setNegativeButton("Cancelar", null)
+				.setNegativeButton("Cancel", null)
 				.create();
 			dialog.setOnDismissListener(d -> {
 				if(!answered[0])
@@ -529,10 +532,10 @@ public class AliceActivity extends NativeActivity {
 			if(isFinishing())
 				return;
 			AlertDialog dialog = new AlertDialog.Builder(this)
-				.setTitle("Continuar a partida?")
-				.setMessage("Há uma partida salva automaticamente quando você saiu do app.")
-				.setPositiveButton("Continuar", (d, which) -> nativeContinueGame())
-				.setNegativeButton("Agora não", null)
+				.setTitle("Continue your game?")
+				.setMessage("Your game was saved automatically when you left the app.")
+				.setPositiveButton("Continue", (d, which) -> nativeContinueGame())
+				.setNegativeButton("Not now", null)
 				.create();
 			showWithoutSystemBars(dialog);
 		});
@@ -546,17 +549,17 @@ public class AliceActivity extends NativeActivity {
 	private void showFolderDialog(String reason) {
 		if(folderDialog != null && folderDialog.isShowing())
 			folderDialog.dismiss();
-		String message = "O Project Alice precisa dos arquivos do Victoria 2 (com as expansoes).\n\n"
-			+ "Copie a pasta do jogo para o aparelho e escolha-a na proxima tela "
-			+ "(a pasta que contem \"common\", \"map\" e \"gfx\").";
+		String message = "Victoria II needs the files of Victoria 2 (with the expansions).\n\n"
+			+ "Copy the game folder to the device and pick it on the next screen "
+			+ "(the folder that contains \"common\", \"map\" and \"gfx\").";
 		if(reason != null && !reason.isEmpty())
 			message = reason + "\n\n" + message;
 		folderDialog = new AlertDialog.Builder(this)
-			.setTitle("Pasta do Victoria 2")
+			.setTitle("Victoria 2 folder")
 			.setMessage(message)
 			.setCancelable(false)
-			.setPositiveButton("Escolher pasta", (d, w) -> ensureAccessThenPick())
-			.setNegativeButton("Sair", (d, w) -> finish())
+			.setPositiveButton("Choose folder", (d, w) -> ensureAccessThenPick())
+			.setNegativeButton("Quit", (d, w) -> finish())
 			.show();
 	}
 
@@ -581,7 +584,7 @@ public class AliceActivity extends NativeActivity {
 		try {
 			startActivityForResult(intent, REQUEST_PICK_FOLDER);
 		} catch(Exception e) {
-			showFolderDialog("Nao foi possivel abrir o seletor de pastas deste aparelho.");
+			showFolderDialog("Could not open this device's folder picker.");
 		}
 	}
 
@@ -591,12 +594,12 @@ public class AliceActivity extends NativeActivity {
 		if(requestCode != REQUEST_PICK_FOLDER)
 			return;
 		if(resultCode != RESULT_OK || data == null || data.getData() == null) {
-			showFolderDialog("Nenhuma pasta foi escolhida.");
+			showFolderDialog("No folder was chosen.");
 			return;
 		}
 		String path = treeUriToPath(data.getData());
 		if(path == null) {
-			showFolderDialog("Escolha uma pasta do armazenamento do aparelho ou do cartao SD (nao de um servico na nuvem).");
+			showFolderDialog("Pick a folder on the device storage or SD card (not a cloud service).");
 			return;
 		}
 		nativeOnGameFolderPicked(path);

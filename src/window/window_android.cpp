@@ -111,7 +111,8 @@ float g_input_scale = 1.f;
 
 // desenhar menos com o jogo parado (ver idle_wait_ms)
 constexpr auto idle_after = std::chrono::seconds(2);
-constexpr auto idle_frame_interval = std::chrono::milliseconds(100);
+constexpr auto idle_frame_interval = std::chrono::milliseconds(250);         // paused, no touch: ~4 FPS
+constexpr auto idle_running_frame_interval = std::chrono::milliseconds(100); // time running, no touch: ~10 FPS + every new day
 std::chrono::steady_clock::time_point last_input_time;
 std::chrono::steady_clock::time_point last_frame_time;
 std::atomic<bool> idle_saver_enabled{ true };
@@ -1273,8 +1274,8 @@ bool can_idle(sys::state& state) {
 		return false;
 	if(touch.current != touch_tracker::mode::none)
 		return false; // dedo na tela
-	if(state.actual_game_speed.load(std::memory_order::relaxed) > 0 && !state.ui_pause.load(std::memory_order::relaxed))
-		return false; // o tempo esta correndo
+	// battery: with time running the screen only changes when a day passes, so it is drawn right after each new
+	// day (game_state_updated) and otherwise ~10 times a second instead of at the full frame rate
 	if(state.game_state_updated.load(std::memory_order::acquire))
 		return false; // a simulacao mudou algo (ex.: uma ordem executada)
 	return std::chrono::steady_clock::now() - last_input_time > idle_after;
@@ -1284,7 +1285,8 @@ bool can_idle(sys::state& state) {
 int idle_wait_ms(sys::state& state) {
 	if(!can_idle(state))
 		return 0;
-	auto const next = last_frame_time + idle_frame_interval;
+	bool const running = state.actual_game_speed.load(std::memory_order::relaxed) > 0 && !state.ui_pause.load(std::memory_order::relaxed);
+	auto const next = last_frame_time + (running ? idle_running_frame_interval : idle_frame_interval);
 	auto const now = std::chrono::steady_clock::now();
 	if(next <= now)
 		return 0;
@@ -1357,7 +1359,7 @@ void render_frame(sys::state& state) {
 		// janela de carregamento abre antes de esperar, e recebe os toques.
 		bool const must_wait = state.yield_game_state_resetting_lock;
 		if(must_wait)
-			android_set_loading("Carregando...");
+			android_set_loading("Loading...");
 		std::shared_lock lock(state.game_state_resetting_lock);
 		state.game_state_resetting_cv.wait(lock, [&] { return !state.yield_game_state_resetting_lock; });
 		if(must_wait)
@@ -1568,7 +1570,7 @@ void change_cursor(sys::state& state, cursor_type type) {
 	static std::atomic<bool> busy{ false };
 	bool const now_busy = type == cursor_type::busy;
 	if(busy.exchange(now_busy) != now_busy)
-		android_set_loading(now_busy ? "Carregando..." : "");
+		android_set_loading(now_busy ? "Loading..." : "");
 }
 
 void emit_error_message(std::string const& content, bool fatal) {
