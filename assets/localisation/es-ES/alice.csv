@@ -1206,3 +1206,5 @@ vanilla_budget_domestic_investment;Inversión nacional
 vanilla_budget_page2_spending;Gasto diario
 alice_budget_tariffs_export;Aranceles de exportación
 vanilla_loan_can_borrow;Aún puede pedir prestado:
+vanilla_party_policy_in_force;Tu país ya tiene esta política.
+vanilla_party_policy_differs;Este partido cambiaría tu política actual:

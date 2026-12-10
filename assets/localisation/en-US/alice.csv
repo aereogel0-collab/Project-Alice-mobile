@@ -2224,3 +2224,5 @@ vanilla_budget_page2_title;Other budget settings
 vanilla_budget_domestic_investment;Domestic Investment
 vanilla_budget_page2_spending;Daily spending
 vanilla_loan_can_borrow;Can still borrow:
+vanilla_party_policy_in_force;Your country already has this policy.
+vanilla_party_policy_differs;This party would change your current policy:

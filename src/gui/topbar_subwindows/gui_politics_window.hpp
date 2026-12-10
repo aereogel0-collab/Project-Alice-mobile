@@ -147,16 +147,35 @@ public:
 	}
 };
 
-class issue_option_text : public simple_text_element_base {
+// a party's policy: green when the country already has it in force, red when this party would change it
+class issue_option_text : public color_text_element {
 	void on_update(sys::state& state) noexcept override {
 		auto option = retrieve<dcon::issue_option_id>(state, parent);
 		set_text(state, text::produce_simple_string(state, state.world.issue_option_get_name(option)));
+		auto const issue = state.world.issue_option_get_parent_issue(option);
+		bool const in_force = issue && state.world.nation_get_issues(state.local_player_nation, issue) == option;
+		color = in_force ? text::text_color::dark_green : text::text_color::dark_red;
 	}
 	tooltip_behavior has_tooltip(sys::state& state) noexcept override {
 		return tooltip_behavior::variable_tooltip;
 	}
 	void update_tooltip(sys::state& state, int32_t x, int32_t y, text::columnar_layout& contents) noexcept override {
 		auto option = retrieve<dcon::issue_option_id>(state, parent);
+		auto const issue = state.world.issue_option_get_parent_issue(option);
+		if(issue) {
+			auto const current = state.world.nation_get_issues(state.local_player_nation, issue);
+			auto box = text::open_layout_box(contents, 0);
+			if(current == option) {
+				text::add_to_layout_box(state, contents, box, text::produce_simple_string(state, "vanilla_party_policy_in_force"), text::text_color::green);
+			} else {
+				text::add_to_layout_box(state, contents, box, text::produce_simple_string(state, "vanilla_party_policy_differs"), text::text_color::red);
+				if(current) {
+					text::add_space_to_layout_box(state, contents, box);
+					text::add_to_layout_box(state, contents, box, text::produce_simple_string(state, state.world.issue_option_get_name(current)), text::text_color::yellow);
+				}
+			}
+			text::close_layout_box(contents, box);
+		}
 		reform_description(state, contents, option);
 	}
 };
