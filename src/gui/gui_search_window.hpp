@@ -1,5 +1,6 @@
 #pragma once
 
+#include "gui_rename_place.hpp"
 #include "dcon_generated_ids.hpp"
 #include "gui_element_types.hpp"
 #include "gui_graphics.hpp"
@@ -125,6 +126,10 @@ public:
 	void on_create(sys::state& state) noexcept override {
 		window_element_base::on_create(state);
 		move_child_to_front(search_listbox);
+		// quick jumps to your capital, armies, fleets and battles, beside the box
+		auto key = state.lookup_key("alice_goto_quick_window");
+		if(auto it = state.ui_state.defs_by_name.find(key); it != state.ui_state.defs_by_name.end())
+			add_child_to_front(make_element_by_type<goto_quick_window>(state, it->second.definition));
 	}
 
 	std::unique_ptr<element_base> make_child(sys::state& state, std::string_view name, dcon::gui_def_id id) noexcept override {

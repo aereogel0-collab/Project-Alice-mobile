@@ -874,6 +874,10 @@ uint8_t const* read_save_section(uint8_t const* ptr_in, uint8_t const* section_e
 		for(auto n : state.world.in_nation)
 			n.set_custom_flag(sys::custom_flag_design{});
 	}
+	if(!loaded.province_custom_names) { // saves from before renaming provinces and states
+		for(auto p : state.world.in_province)
+			p.set_custom_names(sys::custom_place_names{});
+	}
 	return section_end;
 }
 

@@ -1281,3 +1281,13 @@ vanilla_custom_edit_title;Editar satélite
 vanilla_custom_edit_hint;Cambia su nombre, color del mapa o bandera
 vanilla_custom_save;Guardar
 vanilla_custom_err_gone;Este satélite ya no es tuyo para editarlo.
+vanilla_rename_reset;Nombre original
+vanilla_rename_province;Renombrar provincia
+vanilla_rename_state;Renombrar estado
+vanilla_rename_hint;Escribe el nuevo nombre
+vanilla_rename_tap_province;Toca para renombrar esta provincia
+vanilla_rename_tap_state;Toca para renombrar este estado
+vanilla_goto_capital;Capital
+vanilla_goto_army;Siguiente ejército
+vanilla_goto_fleet;Siguiente flota
+vanilla_goto_battle;Siguiente batalla

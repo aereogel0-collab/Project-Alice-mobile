@@ -1,3 +1,4 @@
+#include "gui_rename_place.hpp"
 #include "gui_province_window.hpp"
 #include "gui_common_elements.hpp"
 #include "demographics.hpp"
@@ -750,9 +751,9 @@ private:
 public:
 	std::unique_ptr<element_base> make_child(sys::state& state, std::string_view name, dcon::gui_def_id id) noexcept override {
 		if(name == "state_name") {
-			return make_element_by_type<province_state_name_text>(state, id);
+			return make_element_by_type<province_rename_state_text>(state, id); // tap to rename (your own)
 		} else if(name == "province_name") {
-			return make_element_by_type<generic_name_text<dcon::province_id>>(state, id);
+			return make_element_by_type<province_rename_name_text>(state, id);
 		} else if(name == "prov_terrain") {
 			return make_element_by_type<province_terrain_image>(state, id);
 		} else if(name == "province_modifiers") {

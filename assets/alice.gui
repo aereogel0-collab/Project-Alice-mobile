@@ -7535,4 +7535,107 @@ guiTypes = {
 			buttonFont = "vic_18_black"
 		}
 	}
+
+	# the province window: renaming your province or its state (tap its name)
+	windowType = {
+		name = "alice_rename_window"
+		position = { -250 -120 }
+		size = { 500 240 }
+		moveable = 0
+		Orientation = "CENTER"
+		guiButtonType = {
+			name = "background"
+			quadTextureSprite = "SandboxFloaterBackground"
+			position = { 0 0 }
+		}
+		iconType = {
+			name = "banner"
+			spriteType = "GFX_default_popup_banner"
+			position = { -7 42 }
+			Orientation = "UPPER_LEFT"
+		}
+		instantTextBoxType = {
+			name = "title"
+			position = { 0 50 }
+			font = "vic_22_bl"
+			borderSize = { 4 8 }
+			maxsize = { 500 32 }
+			format = centre
+		}
+		instantTextBoxType = {
+			name = "hint"
+			position = { 30 96 }
+			font = "vic_18"
+			maxsize = { 440 20 }
+			format = centre
+		}
+		editBoxType = {
+			name = "name_edit"
+			position = { 40 124 }
+			size = { 420 32 }
+			textureFile = "gfx\\interface\\small_tiles_dialog.dds"
+			font = "vic_18"
+			borderSize = { 8 4 }
+			text = ""
+			orientation = "UPPER_LEFT"
+		}
+		guiButtonType = {
+			name = "reset"
+			position = { 25 180 }
+			quadTextureSprite = "GFX_button_standard_144"
+			buttonText = "vanilla_rename_reset"
+			buttonFont = "vic_18_black"
+		}
+		guiButtonType = {
+			name = "cancel"
+			position = { 178 180 }
+			quadTextureSprite = "GFX_button_standard_144"
+			buttonText = "CANCEL"
+			buttonFont = "vic_18_black"
+		}
+		guiButtonType = {
+			name = "save"
+			position = { 331 180 }
+			quadTextureSprite = "GFX_button_standard_144"
+			buttonText = "vanilla_custom_save"
+			buttonFont = "vic_18_black"
+		}
+	}
+
+	# the go-to box (minimap's magnifier): quick jumps to your capital, armies, fleets and battles
+	windowType = {
+		name = "alice_goto_quick_window"
+		position = { -152 40 }
+		size = { 148 160 }
+		moveable = 0
+		Orientation = "UPPER_LEFT"
+		guiButtonType = {
+			name = "goto_capital"
+			position = { 0 0 }
+			quadTextureSprite = "GFX_button_standard_144"
+			buttonText = "vanilla_goto_capital"
+			buttonFont = "vic_18_black"
+		}
+		guiButtonType = {
+			name = "goto_army"
+			position = { 0 40 }
+			quadTextureSprite = "GFX_button_standard_144"
+			buttonText = "vanilla_goto_army"
+			buttonFont = "vic_18_black"
+		}
+		guiButtonType = {
+			name = "goto_fleet"
+			position = { 0 80 }
+			quadTextureSprite = "GFX_button_standard_144"
+			buttonText = "vanilla_goto_fleet"
+			buttonFont = "vic_18_black"
+		}
+		guiButtonType = {
+			name = "goto_battle"
+			position = { 0 120 }
+			quadTextureSprite = "GFX_button_standard_144"
+			buttonText = "vanilla_goto_battle"
+			buttonFont = "vic_18_black"
+		}
+	}
 }

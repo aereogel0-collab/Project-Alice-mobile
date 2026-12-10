@@ -2299,3 +2299,13 @@ vanilla_custom_edit_title;Edit satellite
 vanilla_custom_edit_hint;Change its name, map colour or flag
 vanilla_custom_save;Save
 vanilla_custom_err_gone;This satellite is no longer yours to edit.
+vanilla_rename_reset;Default name
+vanilla_rename_province;Rename province
+vanilla_rename_state;Rename state
+vanilla_rename_hint;Type the new name
+vanilla_rename_tap_province;Tap to rename this province
+vanilla_rename_tap_state;Tap to rename this state
+vanilla_goto_capital;Capital
+vanilla_goto_army;Next army
+vanilla_goto_fleet;Next fleet
+vanilla_goto_battle;Next battle

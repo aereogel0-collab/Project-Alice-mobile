@@ -191,7 +191,9 @@ inline uint8_t const* deserialize(uint8_t const* ptr_in, ankerl::unordered_dense
 }
 
 constexpr inline uint32_t save_file_version = 46; // 46: nation.custom_design, custom satellite identities
-constexpr inline uint32_t scenario_file_version = 141 + save_file_version; // 140: treasury_percentage effect, 141: common/event_modifiers folder
+// The scenario also holds the interface layouts (assets/alice.gui): raise the first number when they change, so the
+// scenario is rebuilt. Saves stay loadable (their version and the scenario's game data checksum do not change).
+constexpr inline uint32_t scenario_file_version = 142 + save_file_version; // 140: treasury_percentage effect, 141: common/event_modifiers folder, 142: rename and go-to windows
 
 struct scenario_header {
 	uint32_t version = scenario_file_version;

@@ -4683,6 +4683,12 @@ bool can_custom_release(sys::state& state, dcon::nation_id source, nations::cust
 	return nations::custom::can_release(state, source, data);
 }
 
+void rename_place(sys::state& state, dcon::nation_id source, nations::place_names::rename_data const& data) {
+	command_data p{ command_type::rename_place, state.local_player_id };
+	p << data;
+	add_to_command_queue(state, p);
+}
+
 void custom_edit(sys::state& state, dcon::nation_id source, nations::custom::edit_data const& data) {
 	command_data p{ command_type::custom_edit, state.local_player_id };
 	p << data;
@@ -7364,6 +7370,10 @@ bool can_perform_command(sys::state& state, command_data& c) {
 	{
 		return nations::custom::can_edit(state, source, c.get_payload<nations::custom::edit_data>());
 	}
+	case command_type::rename_place:
+	{
+		return nations::place_names::can_rename(state, source, c.get_payload<nations::place_names::rename_data>());
+	}
 
 		// common mp commands
 	case command_type::chat_message:
@@ -8406,6 +8416,11 @@ void execute_command(sys::state& state, command_data& c) {
 	case command_type::custom_edit:
 	{
 		nations::custom::execute_edit(state, source_nation, c.get_payload<nations::custom::edit_data>());
+		break;
+	}
+	case command_type::rename_place:
+	{
+		nations::place_names::execute_rename(state, source_nation, c.get_payload<nations::place_names::rename_data>());
 		break;
 	}
 	}

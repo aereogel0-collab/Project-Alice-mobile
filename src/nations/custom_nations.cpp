@@ -7,6 +7,7 @@
 #include "texture.hpp"
 #include "text.hpp"
 #include "demographics.hpp"
+#include "place_names.hpp"
 
 namespace nations::custom {
 
@@ -415,6 +416,7 @@ void begin_edit_draft(sys::state& state, dcon::national_identity_id id) {
 }
 
 void apply_designs(sys::state& state) {
+	nations::place_names::apply_names(state); // renamed provinces and states
 	for(auto id : state.world.in_national_identity) {
 		if(!is_custom_tag(id.get_identifying_int()))
 			continue;
@@ -428,6 +430,7 @@ void apply_designs(sys::state& state) {
 		ogl::invalidate_flag_textures(state, id.id);
 	}
 	state.province_ownership_changed.store(true, std::memory_order::release);
+	state.game_state_updated.store(true, std::memory_order::release); // windows showing the names
 	if(state.current_scene.game_in_progress)
 		map_mode::update_map_mode(state);
 }

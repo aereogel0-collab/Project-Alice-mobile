@@ -21,6 +21,7 @@
 #include "nations.cpp"
 #include "custom_nations.cpp"
 #include "custom_flags.cpp"
+#include "place_names.cpp"
 #include "culture.cpp"
 #include "military.cpp"
 #include "logistics.cpp"

@@ -55,6 +55,14 @@ struct custom_flag_design {
 };
 static_assert(sizeof(custom_flag_design) == 4 + 4 + 4 * 5 + 12 * 4 + 4);
 
+// Names the player gave a province, or the state it belongs to (kept on the state's first province, see
+// nations/place_names.hpp). UTF-8, zero terminated; empty = the usual name.
+struct custom_place_names {
+	static constexpr uint32_t name_bytes = 40;
+	char province[name_bytes] = { 0 };
+	char state[name_bytes] = { 0 };
+};
+
 struct gamerule_option {
 	dcon::text_key name;
 
