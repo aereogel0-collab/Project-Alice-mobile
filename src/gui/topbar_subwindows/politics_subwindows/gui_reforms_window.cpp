@@ -101,6 +101,67 @@ void reform_rules_description(sys::state& state, text::columnar_layout& contents
 	}
 }
 
+// Economic policy and the like: every economic rule some option of the issue gives, green when this option allows it
+// and red when it does not (instead of listing only the allowed ones).
+void issue_option_rules_description(sys::state& state, text::columnar_layout& contents, dcon::issue_option_id ref) {
+	struct rule_line {
+		uint32_t rule;
+		std::string_view key;
+	};
+	static constexpr rule_line economic[] = {
+		{ issue_rule::build_factory, "rule_build_factory" },
+		{ issue_rule::expand_factory, "rule_expand_factory" },
+		{ issue_rule::open_factory, "remove_rule_open_factory" },
+		{ issue_rule::destroy_factory, "rule_destroy_factory" },
+		{ issue_rule::factory_priority, "rule_factory_priority" },
+		{ issue_rule::can_subsidise, "rule_can_subsidise" },
+		{ issue_rule::pop_build_factory, "rule_pop_build_factory" },
+		{ issue_rule::pop_expand_factory, "rule_pop_expand_factory" },
+		{ issue_rule::pop_open_factory, "rule_pop_open_factory" },
+		{ issue_rule::delete_factory_if_no_input, "rule_delete_factory_if_no_input" },
+		{ issue_rule::allow_foreign_investment, "rule_allow_foreign_investment" },
+		{ issue_rule::build_railway, "rule_build_railway" },
+		{ issue_rule::build_bank, "rule_build_bank" },
+		{ issue_rule::build_university, "rule_build_university" },
+	};
+	uint32_t economic_mask = 0;
+	for(auto const& r : economic) {
+		if(r.rule == issue_rule::build_bank && !state.economy_definitions.building_definitions[int32_t(economy::province_building_type::bank)].defined)
+			continue;
+		if(r.rule == issue_rule::build_university && !state.economy_definitions.building_definitions[int32_t(economy::province_building_type::university)].defined)
+			continue;
+		economic_mask |= r.rule;
+	}
+	auto const rules = state.world.issue_option_get_rules(ref);
+	uint32_t in_issue = 0;
+	for(auto o : state.world.issue_get_options(state.world.issue_option_get_parent_issue(ref))) {
+		if(o)
+			in_issue |= state.world.issue_option_get_rules(o);
+	}
+	in_issue &= economic_mask;
+	if(in_issue == 0) {
+		reform_rules_description(state, contents, rules);
+		return;
+	}
+	reform_rules_description(state, contents, rules & ~(economic_mask | issue_rule::slavery_allowed)); // voting, as before
+	text::add_line(state, contents, "special_rules");
+	for(auto const& r : economic) {
+		if((in_issue & r.rule) == 0)
+			continue;
+		bool const allowed = (rules & r.rule) != 0;
+		auto box = text::open_layout_box(contents, 15);
+		text::add_to_layout_box(state, contents, box, allowed ? text::embedded_icon::check : text::embedded_icon::xmark);
+		text::add_space_to_layout_box(state, contents, box);
+		if(auto k = state.lookup_key(r.key); k)
+			text::add_to_layout_box(state, contents, box, k, allowed ? text::text_color::green : text::text_color::red);
+		else
+			text::add_to_layout_box(state, contents, box, r.key, allowed ? text::text_color::green : text::text_color::red);
+		text::close_layout_box(contents, box);
+	}
+	if((rules & issue_rule::slavery_allowed) != 0) // not an economic rule: shown as before
+		text::add_line(state, contents, "rule_slavery_allowed");
+}
+
 void reform_description(sys::state& state, text::columnar_layout& contents, dcon::issue_option_id ref) {
 	auto reform = fatten(state.world, ref);
 	{
@@ -160,7 +221,7 @@ void reform_description(sys::state& state, text::columnar_layout& contents, dcon
 				trigger::to_generic(state.local_player_nation), -1, uint32_t(state.current_date.value),
 				uint32_t((ref.index() << 2) ^ state.local_player_nation.index()));
 	}
-	reform_rules_description(state, contents, reform.get_rules());
+	issue_option_rules_description(state, contents, ref);
 	text::add_line_break_to_layout(state, contents);
 	auto current = state.world.nation_get_issues(state.local_player_nation, reform.get_parent_issue()).id;
 

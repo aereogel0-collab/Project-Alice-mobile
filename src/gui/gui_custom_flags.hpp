@@ -978,12 +978,13 @@ public:
 			block->base_data.position.y = by;
 			block->base_data.size.x = 274;
 			block->base_data.size.y = 52;
+			auto* b = block.get();
+			add_child_to_front(std::move(block)); // the block first: it paints its box, so the name goes in front of it
 			if(text_def) {
 				auto t = custom_flags_make_text(state, text_def, int16_t(bx + 76), int16_t(by + 16), 194, 20);
-				block->name = t.get();
+				b->name = t.get();
 				add_child_to_front(std::move(t));
 			}
-			add_child_to_front(std::move(block));
 		}
 	}
 

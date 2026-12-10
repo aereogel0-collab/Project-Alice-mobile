@@ -66,7 +66,8 @@ bool party_available(sys::state& state, dcon::political_party_id p) {
 	return (!start_date || start_date <= state.current_date) && (!end_date || end_date > state.current_date);
 }
 
-// ideologies the custom satellite can start with (its party for that ideology exists today)
+// ideologies the custom satellite can start with: its party for that ideology exists today, and the ideology is already
+// in the game (socialism, communism, fascism and the like only once they have appeared)
 std::vector<dcon::ideology_id> available_ideologies(sys::state& state) {
 	std::vector<dcon::ideology_id> result;
 	dcon::national_identity_id any_custom{};
@@ -78,10 +79,13 @@ std::vector<dcon::ideology_id> available_ideologies(sys::state& state) {
 	}
 	if(!any_custom)
 		return result;
+	std::vector<dcon::ideology_id> not_yet;
 	for(auto ideo : state.world.in_ideology) {
 		if(party_available(state, party_of_ideology(state, any_custom, ideo.id)))
-			result.push_back(ideo.id);
+			(ideo.get_enabled() ? result : not_yet).push_back(ideo.id);
 	}
+	if(result.empty()) // never leaves the satellite without a party
+		return not_yet;
 	return result;
 }
 
