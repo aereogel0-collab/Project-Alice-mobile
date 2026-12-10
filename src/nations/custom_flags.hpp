@@ -3,7 +3,8 @@
 //
 //   alice_extras/flag_editor/divisions/divN_L.png   pattern masks (white on transparent), divisions.txt: "N layers"
 //   alice_extras/flag_editor/overlays/overN.png     symbols (white, a few in colour), overlays.txt: "N default-scale"
-//   alice_extras/flags/NNNNN.png + index.txt        flag library: "hash<TAB>file<TAB>tag<TAB>variant[<TAB>name]"
+//   alice_extras/flags/NNNNN.png + index.txt        flag library: "hash<TAB>file<TAB>tag<TAB>variant[<TAB>name<TAB>Spanish
+//                                                   name<TAB>1 if the name is the country's]"
 //   alice_extras/fonts/*.ttf|otf + index.txt        extra fonts: "file<TAB>name"
 //
 // (the layout of Age of History 2's flag editor). Nothing here is part of the game state: designs are saved as
@@ -48,7 +49,9 @@ struct library_entry {
 	std::string file;
 	std::string tag;
 	std::string variant;
-	std::string name;         // its own name (player-made civilizations of Age of History 2), may be empty
+	std::string name;         // its name from Age of History 2 (may be empty)
+	std::string name_es;      // the same in Spanish (may be empty)
+	bool name_is_country = false; // the name is the country's, not this flag's: the variant is added to it
 	std::string display;      // filled by refresh_library_names
 	std::string search;       // lower-case display + tag
 };

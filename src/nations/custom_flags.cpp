@@ -173,6 +173,10 @@ catalogue& get(sys::state& state) {
 		e.variant = std::string(p[3]);
 		if(p.size() >= 5)
 			e.name = std::string(p[4]);
+		if(p.size() >= 6)
+			e.name_es = std::string(p[5]);
+		if(p.size() >= 7)
+			e.name_is_country = p[6] == "1";
 		if(!e.hash || cat.library_by_hash.contains(e.hash))
 			return;
 		cat.library_by_hash.insert_or_assign(e.hash, uint32_t(cat.library.size()));
@@ -271,8 +275,14 @@ void refresh_library_names(sys::state& state) {
 	for(auto& e : c.library) {
 		std::string base;
 		if(!e.name.empty()) {
-			e.display = e.name;
-			e.search = lower(e.display);
+			// Age of History 2's own name, in Spanish when the game is
+			bool const spanish = locale.starts_with("es") && !e.name_es.empty();
+			e.display = spanish ? e.name_es : e.name;
+			if(e.name_is_country && !e.variant.empty()) {
+				auto const label = e.variant == "m" ? monarchy : e.variant == "c" ? communist : e.variant == "f" ? fascist : variant + " " + e.variant;
+				e.display += " (" + label + ")";
+			}
+			e.search = lower(e.display + " " + e.name + " " + e.tag);
 			continue;
 		}
 		if(e.tag == "*") {
