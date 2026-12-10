@@ -32,6 +32,37 @@ float touch_scroll_step_at(sys::state& state, int32_t x, int32_t y) {
 	return step > 0 ? float(step) * scale : -1.0f;
 }
 
+void adjust_touch_tap(sys::state& state, int32_t& x, int32_t& y) {
+	ui::element_base* root_elm = state.current_scene.get_root(state);
+	if(root_elm == nullptr)
+		return;
+	auto const scale = state.user_settings.ui_scale;
+	int32_t const ux = int32_t(float(x) / scale);
+	int32_t const uy = int32_t(float(y) / scale);
+	auto exact = root_elm->impl_probe_mouse(state, ux, uy, ui::mouse_probe_type::click).under_mouse;
+	// on the map, or on something that is not a large background (a button, a row, a small control): as tapped
+	if(exact == nullptr || exact->base_data.size.x < 80 || exact->base_data.size.y < 80)
+		return;
+	auto is_small = [](ui::element_base const* e) {
+		return e->base_data.size.x <= 40 && e->base_data.size.y <= 40;
+	};
+	// rings around the finger, nearest first: the first small control found takes the tap
+	static constexpr int32_t dx[8] = { 1, -1, 0, 0, 1, 1, -1, -1 };
+	static constexpr int32_t dy[8] = { 0, 0, 1, -1, 1, -1, 1, -1 };
+	for(int32_t r = 3; r <= 10; r += 3) {
+		for(int32_t d = 0; d < 8; ++d) {
+			int32_t const px = ux + dx[d] * r;
+			int32_t const py = uy + dy[d] * r;
+			auto hit = root_elm->impl_probe_mouse(state, px, py, ui::mouse_probe_type::click).under_mouse;
+			if(hit && hit != exact && is_small(hit)) {
+				x = int32_t((float(px) + 0.5f) * scale);
+				y = int32_t((float(py) + 0.5f) * scale);
+				return;
+			}
+		}
+	}
+}
+
 void on_mouse_wheel(sys::state& state, int32_t x, int32_t y, key_modifiers mod, float amount) { // an amount of 1.0 is one "click" of the wheel
 	ui::element_base* root_elm = state.current_scene.get_root(state);
 	auto probe_result = root_elm->impl_probe_mouse(state,

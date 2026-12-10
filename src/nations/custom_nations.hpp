@@ -137,6 +137,14 @@ struct release_data {
 	sys::custom_flag_design flag; // designer or library flag (mode 1, 2); mode 0: the pattern/copy in design
 };
 
+// changing an existing custom satellite afterwards: only its name, map colour and flag (nothing about land, people,
+// party or relations), so the game state around it is untouched
+struct edit_data {
+	dcon::national_identity_id target;
+	sys::custom_nation_design design;
+	sys::custom_flag_design flag;
+};
+
 bool is_custom_tag(uint32_t identifying_int);
 bool is_custom(sys::state& state, dcon::national_identity_id id);
 // the saved design of a custom identity's nation, if a satellite was made with it
@@ -148,17 +156,24 @@ std::vector<dcon::ideology_id> available_ideologies(sys::state& state);
 bool province_can_go(sys::state& state, dcon::nation_id source, dcon::province_id p);
 bool can_release(sys::state& state, dcon::nation_id source, release_data const& data);
 void execute_release(sys::state& state, dcon::nation_id source, release_data const& data);
+// a custom satellite of source (alive, made with a design, source its overlord)
+bool is_editable_by(sys::state& state, dcon::nation_id source, dcon::national_identity_id id);
+bool can_edit(sys::state& state, dcon::nation_id source, edit_data const& data);
+void execute_edit(sys::state& state, dcon::nation_id source, edit_data const& data);
 // the satellite being designed in the custom release scene (UI thread only)
 struct draft_state {
 	release_data data;
 	bool active = false;
 	bool picking_flag = false; // the next map tap copies the flag of the country owning that province
 	uint8_t paint_target = 0;  // what a palette tap paints: 0 map colour, 1..3 flag colours
+	dcon::national_identity_id edit_target; // editing this existing satellite (name, colour, flag) instead of a new one
 };
 inline draft_state draft;
 
 // starts a new design for the player's country (UI thread)
 void begin_draft(sys::state& state);
+// starts editing an existing satellite: its current name, colours and flag (UI thread)
+void begin_edit_draft(sys::state& state, dcon::national_identity_id id);
 // adds or removes a tapped province (UI thread); returns false if it cannot go to the satellite
 bool toggle_draft_province(sys::state& state, dcon::province_id p);
 bool draft_has_province(dcon::province_id p);

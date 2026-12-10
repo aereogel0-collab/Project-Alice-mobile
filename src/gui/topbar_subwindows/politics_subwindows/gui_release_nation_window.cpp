@@ -117,6 +117,11 @@ public:
 inline bool is_custom_release_row(sys::state& state, element_base* parent) {
 	return !retrieve<dcon::national_identity_id>(state, parent);
 }
+// rows above it: the player's own custom satellites, which can be renamed, recoloured and given another flag
+inline bool is_custom_edit_row(sys::state& state, element_base* parent) {
+	auto id = retrieve<dcon::national_identity_id>(state, parent);
+	return id && nations::custom::is_custom(state, id);
+}
 
 class release_option_name : public generic_name_text<dcon::national_identity_id> {
 public:
@@ -175,9 +180,9 @@ public:
 class release_option_description : public release_nation_description_text {
 public:
 	void populate_layout(sys::state& state, text::endless_layout& contents, dcon::national_identity_id id) noexcept override {
-		if(!id) {
+		if(!id || nations::custom::is_custom(state, id)) {
 			auto box = text::open_layout_box(contents);
-			text::add_to_layout_box(state, contents, box, text::produce_simple_string(state, "vanilla_custom_row_desc"));
+			text::add_to_layout_box(state, contents, box, text::produce_simple_string(state, id ? "vanilla_custom_edit_desc" : "vanilla_custom_row_desc"));
 			text::close_layout_box(contents, box);
 		} else {
 			release_nation_description_text::populate_layout(state, contents, id);
@@ -186,9 +191,21 @@ public:
 };
 
 class release_option_button : public release_nation_button {
+	bool showing_edit = false;
 public:
 	void on_update(sys::state& state) noexcept override {
-		if(is_custom_release_row(state, parent)) {
+		// the same row element shows other entries as the list scrolls: "Edit" only on satellite rows
+		bool const edit_row = is_custom_edit_row(state, parent);
+		if(edit_row != showing_edit) {
+			showing_edit = edit_row;
+			if(edit_row)
+				set_button_text(state, text::produce_simple_string(state, "vanilla_custom_edit"));
+			else
+				set_button_text(state, base_data.data.button.txt ? text::produce_simple_string(state, base_data.data.button.txt) : std::string{});
+		}
+		if(edit_row) {
+			disabled = false;
+		} else if(is_custom_release_row(state, parent)) {
 			disabled = state.world.nation_get_is_at_war(state.local_player_nation) || !nations::custom::free_identity(state)
 				|| state.world.nation_get_owned_province_count(state.local_player_nation) < 2;
 		} else {
@@ -196,7 +213,11 @@ public:
 		}
 	}
 	void update_tooltip(sys::state& state, int32_t x, int32_t y, text::columnar_layout& contents) noexcept override {
-		if(is_custom_release_row(state, parent)) {
+		if(is_custom_edit_row(state, parent)) {
+			auto box = text::open_layout_box(contents, 0);
+			text::add_to_layout_box(state, contents, box, text::produce_simple_string(state, "vanilla_custom_edit_desc"));
+			text::close_layout_box(contents, box);
+		} else if(is_custom_release_row(state, parent)) {
 			auto box = text::open_layout_box(contents, 0);
 			if(state.world.nation_get_is_at_war(state.local_player_nation))
 				text::add_to_layout_box(state, contents, box, text::produce_simple_string(state, "vanilla_custom_err_war"), text::text_color::red);
@@ -212,7 +233,9 @@ public:
 		}
 	}
 	void button_action(sys::state& state) noexcept override {
-		if(is_custom_release_row(state, parent))
+		if(is_custom_edit_row(state, parent))
+			start_custom_edit(state, retrieve<dcon::national_identity_id>(state, parent));
+		else if(is_custom_release_row(state, parent))
 			start_custom_release(state);
 		else
 			release_nation_button::button_action(state);
@@ -272,7 +295,12 @@ public:
 			else
 				return a.index() < b.index();
 		});
-		row_contents.push_back(dcon::national_identity_id{}); // "Custom releasable", always last
+		// the player's own custom satellites (to edit), then "Custom releasable", always last
+		for(auto id : state.world.in_national_identity) {
+			if(nations::custom::is_editable_by(state, state.local_player_nation, id.id))
+				row_contents.push_back(id.id);
+		}
+		row_contents.push_back(dcon::national_identity_id{});
 		update(state);
 	}
 };

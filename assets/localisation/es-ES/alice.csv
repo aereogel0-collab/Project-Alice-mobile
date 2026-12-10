@@ -1275,3 +1275,9 @@ vanilla_font_hint;Toca una fuente para usarla
 vanilla_font_no_extras;Más fuentes: copia alice_extras en tu carpeta de Victoria 2
 vanilla_font_option;Fuente
 vanilla_font_title;Fuente
+vanilla_custom_edit;Editar
+vanilla_custom_edit_desc;Tu satélite personalizado. Toca Editar para cambiar su nombre, color o bandera.
+vanilla_custom_edit_title;Editar satélite
+vanilla_custom_edit_hint;Cambia su nombre, color del mapa o bandera
+vanilla_custom_save;Guardar
+vanilla_custom_err_gone;Este satélite ya no es tuyo para editarlo.

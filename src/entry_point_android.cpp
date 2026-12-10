@@ -266,6 +266,77 @@ uint32_t max_scenario_count = 0;
 native_string selected_scenario_file;
 std::string game_folder;
 
+// copies the files of one folder into another, leaving files that are already there alone; one level of subfolders
+// (saves of a mod are in a subfolder named after it)
+void copy_missing_files(std::string const& from, std::string const& to, int32_t depth) {
+	DIR* d = opendir(from.c_str());
+	if(!d)
+		return;
+	std::vector<char> buffer(1 << 16);
+	while(auto* entry = readdir(d)) {
+		std::string const name = entry->d_name;
+		if(name == "." || name == "..")
+			continue;
+		std::string const src = from + "/" + name;
+		std::string const dst = to + "/" + name;
+		struct stat st;
+		if(stat(src.c_str(), &st) != 0)
+			continue;
+		if(S_ISDIR(st.st_mode)) {
+			if(depth > 0) {
+				make_directories(dst);
+				copy_missing_files(src, dst, depth - 1);
+			}
+			continue;
+		}
+		struct stat existing;
+		if(stat(dst.c_str(), &existing) == 0)
+			continue;
+		FILE* in = std::fopen(src.c_str(), "rb");
+		if(!in)
+			continue;
+		std::string const temp = dst + ".copying";
+		FILE* out = std::fopen(temp.c_str(), "wb");
+		bool ok = out != nullptr;
+		size_t read = 0;
+		while(ok && (read = std::fread(buffer.data(), 1, buffer.size(), in)) > 0)
+			ok = std::fwrite(buffer.data(), 1, read, out) == read;
+		std::fclose(in);
+		if(out)
+			ok = (std::fclose(out) == 0) && ok;
+		if(ok)
+			rename(temp.c_str(), dst.c_str());
+		else
+			unlink(temp.c_str());
+	}
+	closedir(d);
+}
+
+// Saves go to <Victoria 2 folder>/alice_saves, which uninstalling the app does not touch. The saves made before (in
+// the app's own folder) are copied there once. If the folder cannot be written, they stay in the app's folder.
+void setup_save_folder() {
+	std::string const dir = game_folder + "/alice_saves";
+	make_directories(dir);
+	std::string const probe = dir + "/.write_test";
+	FILE* f = std::fopen(probe.c_str(), "wb");
+	if(!f) {
+		LAUNCHER_LOGE("sem permissao de escrita em %s: saves ficam na pasta do app", dir.c_str());
+		unsetenv("ALICE_SAVE_DIR");
+		return;
+	}
+	std::fclose(f);
+	unlink(probe.c_str());
+	std::string const marker = dir + "/.copied_from_app";
+	struct stat st;
+	if(stat(marker.c_str(), &st) != 0) {
+		show_progress("Moving your saves to the Victoria 2 folder...");
+		copy_missing_files(std::string(getenv("HOME")) + "/.local/share/Alice/saves", dir, 1);
+		write_text_file(marker, "saves copied from the app folder\n");
+	}
+	setenv("ALICE_SAVE_DIR", dir.c_str(), 1);
+	LAUNCHER_LOGI("saves em %s", dir.c_str());
+}
+
 void add_roots(simple_fs::file_system& fs) {
 	simple_fs::add_root(fs, game_folder);
 	simple_fs::add_root(fs, alice_data_root);
@@ -524,6 +595,7 @@ void run_loader() {
 		write_text_file(game_folder_config_path(), folder);
 	game_folder = folder;
 	LAUNCHER_LOGI("pasta do Victoria 2: %s", game_folder.c_str());
+	setup_save_folder();
 
 	load_mod_selection();
 	add_roots(game_state.common_fs);

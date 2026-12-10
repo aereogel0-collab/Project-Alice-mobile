@@ -306,7 +306,14 @@ std::vector<uint32_t> draft_map_colors(sys::state& state) {
 			continue;
 		auto i = province::to_map_id(p.id);
 		uint32_t a = 0, b = 0;
-		if(owner == player) {
+		if(draft.edit_target) {
+			if(owner.get_identity_from_identity_holder().id == draft.edit_target)
+				a = b = draft.data.design.map_color;
+			else if(owner == player)
+				a = b = owner.get_color();
+			else
+				a = b = dim(owner.get_color());
+		} else if(owner == player) {
 			if(draft_has_province(p.id)) {
 				a = b = draft.data.design.map_color;
 			} else if(province_can_go(state, player, p.id)) {
@@ -342,6 +349,69 @@ void restore_after_load(sys::state& state) {
 		id.set_religion(holder.get_religion());
 		id.set_capital(holder.get_capital());
 	}
+}
+
+bool is_editable_by(sys::state& state, dcon::nation_id source, dcon::national_identity_id id) {
+	if(!source || !is_custom(state, id))
+		return false;
+	auto holder = state.world.national_identity_get_nation_from_identity_holder(id);
+	if(!holder || state.world.nation_get_owned_province_count(holder) == 0)
+		return false;
+	if(!state.world.nation_get_custom_design(holder).in_use)
+		return false;
+	return state.world.overlord_get_ruler(state.world.nation_get_overlord_as_subject(holder)) == source;
+}
+
+bool can_edit(sys::state& state, dcon::nation_id source, edit_data const& data) {
+	if(!state.current_scene.game_in_progress)
+		return false;
+	if(!is_editable_by(state, source, data.target))
+		return false;
+	return !get_name(data.design).empty();
+}
+
+void execute_edit(sys::state& state, dcon::nation_id source, edit_data const& data) {
+	if(!can_edit(state, source, data))
+		return;
+	auto holder = state.world.national_identity_get_nation_from_identity_holder(data.target);
+	auto design = state.world.nation_get_custom_design(holder);
+	// name, map colour and the pattern/copied flag; nothing else of the saved design changes
+	std::memcpy(design.name, data.design.name, sizeof(design.name));
+	design.name[sizeof(design.name) - 1] = 0;
+	design.map_color = data.design.map_color & 0x00FFFFFF;
+	for(uint32_t i = 0; i < 3; ++i)
+		design.flag_colors[i] = data.design.flag_colors[i] & 0x00FFFFFF;
+	design.flag_pattern = uint8_t(data.design.flag_pattern % uint8_t(flag_pattern::count));
+	design.flag_copy_of = data.design.flag_copy_of;
+	if(design.flag_copy_of) {
+		auto copied = dcon::national_identity_id(dcon::national_identity_id::value_base_t(design.flag_copy_of - 1));
+		if(!state.world.national_identity_is_valid(copied) || is_custom(state, copied))
+			design.flag_copy_of = 0;
+	}
+	design.in_use = 1;
+	state.world.nation_set_custom_design(holder, design);
+	auto flag = data.flag;
+	if(flag.mode > 2 || (flag.mode == 2 && !flag.library_flag))
+		flag.mode = 0;
+	flag.padding = 0;
+	state.world.nation_set_custom_flag(holder, flag);
+
+	state.world.national_identity_set_color(data.target, design.map_color);
+	for(auto g : state.world.in_government_type)
+		state.world.national_identity_set_government_color(data.target, g, design.map_color);
+	politics::update_displayed_identity(state, holder);
+	state.custom_designs_dirty.store(true, std::memory_order::release);
+}
+
+void begin_edit_draft(sys::state& state, dcon::national_identity_id id) {
+	draft = draft_state{};
+	draft.active = true;
+	draft.edit_target = id;
+	auto holder = state.world.national_identity_get_nation_from_identity_holder(id);
+	draft.data.design = state.world.nation_get_custom_design(holder);
+	draft.data.flag = state.world.nation_get_custom_flag(holder);
+	draft.data.ruling_ideology = state.world.political_party_get_ideology(state.world.nation_get_ruling_party(holder));
+	draft.data.province_count = 0;
 }
 
 void apply_designs(sys::state& state) {

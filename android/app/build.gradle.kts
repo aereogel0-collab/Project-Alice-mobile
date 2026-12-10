@@ -50,8 +50,9 @@ android {
         applicationId = "org.projectalice.mobile"
         minSdk = 30 // Android 11; ICU: ver src/text/icu_android_compat.hpp
         targetSdk = 35
-        versionCode = 8
-        versionName = "0.9"
+        // CI: the release tag (vanilla-N) and its build number; local builds: "dev"
+        versionCode = 100 + (System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull() ?: 0)
+        versionName = System.getenv("ALICE_VERSION_NAME")?.takeIf { it.isNotBlank() } ?: "dev"
 
         ndk {
             abiFilters += listOf("arm64-v8a")

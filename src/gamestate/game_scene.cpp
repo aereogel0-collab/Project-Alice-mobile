@@ -1478,6 +1478,8 @@ void custom_release_province_tapped(sys::state& state) {
 			draft.picking_flag = false;
 			sound::play_interface_sound(state, sound::get_click_sound(state), state.user_settings.interface_volume * state.user_settings.master_volume);
 		}
+	} else if(draft.edit_target) {
+		// editing a satellite: its land stays as it is
 	} else if(nations::custom::toggle_draft_province(state, prov)) {
 		sound::play_interface_sound(state, sound::get_click_sound(state), state.user_settings.interface_volume * state.user_settings.master_volume);
 		map_mode::set_map_mode(state, map_mode::mode::custom_release_select);

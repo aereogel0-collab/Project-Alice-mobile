@@ -168,7 +168,7 @@ public class AliceActivity extends NativeActivity {
 			"Mods: " + (chosenMods().isEmpty() ? "none (base game)" : chosenMods().size() + " chosen")
 		};
 		AlertDialog dialog = new AlertDialog.Builder(this)
-			.setTitle("Android settings")
+			.setTitle("Android settings - " + versionLabel())
 			.setItems(items, (d, which) -> {
 				switch(which) {
 				case 0:
@@ -405,6 +405,16 @@ public class AliceActivity extends NativeActivity {
 		});
 	}
 
+	// "Victoria II vanilla-25": which build is installed (versionName comes from the release tag, see build.gradle.kts)
+	private String versionLabel() {
+		try {
+			String name = getPackageManager().getPackageInfo(getPackageName(), 0).versionName;
+			return "Victoria II " + (name != null ? name : "");
+		} catch(Exception e) {
+			return "Victoria II";
+		}
+	}
+
 	private void showLoadingDialog(String message) {
 		if(isFinishing() || message == null)
 			return;
@@ -416,11 +426,19 @@ public class AliceActivity extends NativeActivity {
 		ProgressBar spinner = new ProgressBar(this);
 		spinner.setIndeterminate(true);
 		layout.addView(spinner);
+		LinearLayout texts = new LinearLayout(this);
+		texts.setOrientation(LinearLayout.VERTICAL);
+		texts.setPadding(padding, 0, 0, 0);
 		loadingText = new TextView(this);
 		loadingText.setText(message);
 		loadingText.setTextSize(18);
-		loadingText.setPadding(padding, 0, 0, 0);
-		layout.addView(loadingText);
+		texts.addView(loadingText);
+		TextView version = new TextView(this);
+		version.setText(versionLabel());
+		version.setTextSize(13);
+		version.setAlpha(0.7f);
+		texts.addView(version);
+		layout.addView(texts);
 		loadingDialog = new AlertDialog.Builder(this)
 			.setView(layout)
 			.setCancelable(false)

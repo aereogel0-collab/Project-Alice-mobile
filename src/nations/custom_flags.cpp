@@ -171,6 +171,8 @@ catalogue& get(sys::state& state) {
 		e.file = std::string(p[1]);
 		e.tag = std::string(p[2]);
 		e.variant = std::string(p[3]);
+		if(p.size() >= 5)
+			e.name = std::string(p[4]);
 		if(!e.hash || cat.library_by_hash.contains(e.hash))
 			return;
 		cat.library_by_hash.insert_or_assign(e.hash, uint32_t(cat.library.size()));
@@ -268,6 +270,11 @@ void refresh_library_names(sys::state& state) {
 
 	for(auto& e : c.library) {
 		std::string base;
+		if(!e.name.empty()) {
+			e.display = e.name;
+			e.search = lower(e.display);
+			continue;
+		}
 		if(e.tag == "*") {
 			e.display = custom + " " + e.variant;
 			e.search = lower(e.display);

@@ -23,6 +23,13 @@ inline uint32_t& custom_release_target_color(uint8_t target) {
 // why "Create" is not possible yet (empty: it is)
 inline std::string custom_release_problem(sys::state& state) {
 	auto const& data = nations::custom::draft.data;
+	if(auto target = nations::custom::draft.edit_target) { // editing a satellite: only its name matters
+		if(!nations::custom::is_editable_by(state, state.local_player_nation, target))
+			return text::produce_simple_string(state, "vanilla_custom_err_gone");
+		if(nations::custom::get_name(data.design).empty())
+			return text::produce_simple_string(state, "vanilla_custom_err_name");
+		return std::string{};
+	}
 	if(state.world.nation_get_is_at_war(state.local_player_nation))
 		return text::produce_simple_string(state, "vanilla_custom_err_war");
 	if(!nations::custom::free_identity(state))
@@ -41,20 +48,26 @@ inline std::string custom_release_problem(sys::state& state) {
 class custom_release_title : public simple_text_element_base {
 public:
 	void on_update(sys::state& state) noexcept override {
-		set_text(state, text::produce_simple_string(state, "vanilla_custom_title"));
+		set_text(state, text::produce_simple_string(state, nations::custom::draft.edit_target ? "vanilla_custom_edit_title" : "vanilla_custom_title"));
 	}
 };
 
 class custom_release_hint : public custom_release_key_text {
 public:
 	void on_update(sys::state& state) noexcept override {
-		set_text(state, text::produce_simple_string(state, nations::custom::draft.picking_flag ? "vanilla_custom_hint_flag" : "vanilla_custom_hint"));
+		auto const& draft = nations::custom::draft;
+		set_text(state, text::produce_simple_string(state, draft.picking_flag ? "vanilla_custom_hint_flag"
+			: draft.edit_target ? "vanilla_custom_edit_hint" : "vanilla_custom_hint"));
 	}
 };
 
 class custom_release_province_count : public custom_release_key_text {
 public:
 	void on_update(sys::state& state) noexcept override {
+		if(nations::custom::draft.edit_target) { // the land does not change when editing
+			set_text(state, std::string{});
+			return;
+		}
 		set_text(state, text::produce_simple_string(state, "vanilla_custom_provinces") + " " + std::to_string(nations::custom::draft.data.province_count)
 			+ " / " + std::to_string(nations::custom::max_provinces));
 	}
@@ -178,6 +191,8 @@ public:
 
 // ruling party: the ideologies whose party exists for satellites today
 inline void custom_release_cycle_party(sys::state& state, int32_t step) {
+	if(nations::custom::draft.edit_target) // its party is a matter of its own politics once it exists
+		return;
 	auto ideologies = nations::custom::available_ideologies(state);
 	if(ideologies.empty())
 		return;
@@ -209,6 +224,9 @@ inline void custom_release_cycle_pattern(sys::state& state, int32_t step) {
 template<bool Next>
 class custom_release_party_arrow : public button_element_base {
 public:
+	void on_update(sys::state& state) noexcept override {
+		disabled = bool(nations::custom::draft.edit_target);
+	}
 	void button_action(sys::state& state) noexcept override {
 		custom_release_cycle_party(state, Next ? 1 : -1);
 	}
@@ -327,8 +345,14 @@ public:
 };
 
 class custom_release_create_button : public button_element_base {
+	bool showing_save = false;
 public:
 	void on_update(sys::state& state) noexcept override {
+		bool const editing = bool(nations::custom::draft.edit_target);
+		if(editing != showing_save) {
+			showing_save = editing;
+			set_button_text(state, text::produce_simple_string(state, editing ? "vanilla_custom_save" : "vanilla_custom_create"));
+		}
 		disabled = !custom_release_problem(state).empty();
 	}
 	tooltip_behavior has_tooltip(sys::state& state) noexcept override {
@@ -342,7 +366,16 @@ public:
 	void button_action(sys::state& state) noexcept override {
 		if(!custom_release_problem(state).empty())
 			return;
-		command::custom_release(state, state.local_player_nation, nations::custom::draft.data);
+		auto const& draft = nations::custom::draft;
+		if(draft.edit_target) {
+			nations::custom::edit_data edit;
+			edit.target = draft.edit_target;
+			edit.design = draft.data.design;
+			edit.flag = draft.data.flag;
+			command::custom_edit(state, state.local_player_nation, edit);
+		} else {
+			command::custom_release(state, state.local_player_nation, draft.data);
+		}
 		game_scene::leave_custom_release(state);
 	}
 };
@@ -375,10 +408,10 @@ public:
 		add(std::make_unique<custom_release_flag_preview>(), 45, 386, 105, 70);
 	}
 
-	// a fresh design each time the scene opens
+	// a fresh design each time the scene opens (or the satellite's current name when editing one)
 	void open(sys::state& state) {
 		if(name_edit)
-			name_edit->set_text(state, std::u16string{});
+			name_edit->set_text(state, simple_fs::utf8_to_utf16(nations::custom::get_name(nations::custom::draft.data.design)));
 		set_visible(state, true);
 		impl_on_update(state);
 	}
@@ -449,6 +482,21 @@ inline void start_custom_release(sys::state& state) {
 	if(!state.ui_state.custom_release_root || !state.ui_state.custom_release_window)
 		return;
 	nations::custom::begin_draft(state);
+	if(state.ui_state.flag_designer_window)
+		state.ui_state.flag_designer_window->set_visible(state, false);
+	if(state.ui_state.flag_library_window)
+		state.ui_state.flag_library_window->set_visible(state, false);
+	game_scene::switch_scene(state, game_scene::scene_id::in_game_custom_release);
+	static_cast<custom_release_window*>(state.ui_state.custom_release_window)->open(state);
+}
+
+// release nations -> a satellite made earlier: the same panel, for its name, colour and flag only
+inline void start_custom_edit(sys::state& state, dcon::national_identity_id id) {
+	if(!state.ui_state.custom_release_root || !state.ui_state.custom_release_window)
+		return;
+	if(!nations::custom::is_editable_by(state, state.local_player_nation, id))
+		return;
+	nations::custom::begin_edit_draft(state, id);
 	if(state.ui_state.flag_designer_window)
 		state.ui_state.flag_designer_window->set_visible(state, false);
 	if(state.ui_state.flag_library_window)

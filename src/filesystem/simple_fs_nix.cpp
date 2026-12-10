@@ -575,7 +575,9 @@ directory get_or_create_settings_directory() {
 }
 
 directory get_or_create_save_game_directory(native_string mod_dir) {
-	native_string path = native_string(getenv("HOME")) + "/.local/share/Alice/saves/";
+	// Android: the saves live in the Victoria 2 folder (alice_saves) so reinstalling the app keeps them
+	char const* save_dir = getenv("ALICE_SAVE_DIR");
+	native_string path = (save_dir && *save_dir) ? native_string(save_dir) + "/" : native_string(getenv("HOME")) + "/.local/share/Alice/saves/";
 	if(mod_dir.length() > 0) {
 		path += mod_dir + NATIVE_DIR_SEPARATOR;
 	}

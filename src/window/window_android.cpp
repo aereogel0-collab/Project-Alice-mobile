@@ -1093,8 +1093,10 @@ int32_t handle_touch(android_app* app, sys::state& state, AInputEvent* event) {
 	}
 	case AMOTION_EVENT_ACTION_UP: {
 		if(touch.current == touch_tracker::mode::pending) {
-			// toque rapido = clique esquerdo onde o dedo encostou
-			auto const x = int32_t(touch.start_x), y = int32_t(touch.start_y);
+			// toque rapido = clique esquerdo onde o dedo encostou (ou no controle pequeno ao lado, se caiu no fundo
+			// de uma janela: dedos erram por poucos pixels)
+			auto x = int32_t(touch.start_x), y = int32_t(touch.start_y);
+			dispatch_to_game(state, [&] { sys::adjust_touch_tap(state, x, y); });
 			auto* const focused_before = state.ui_state.edit_target_internal;
 			game_lbutton(state, x, y, true, mod);
 			game_lbutton(state, x, y, false, mod);

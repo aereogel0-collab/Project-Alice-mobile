@@ -2293,3 +2293,9 @@ vanilla_font_hint;Tap a font to use it
 vanilla_font_no_extras;More fonts: copy alice_extras into your Victoria 2 folder
 vanilla_font_option;Font
 vanilla_font_title;Font
+vanilla_custom_edit;Edit
+vanilla_custom_edit_desc;Your custom satellite. Tap Edit to change its name, map colour or flag.
+vanilla_custom_edit_title;Edit satellite
+vanilla_custom_edit_hint;Change its name, map colour or flag
+vanilla_custom_save;Save
+vanilla_custom_err_gone;This satellite is no longer yours to edit.

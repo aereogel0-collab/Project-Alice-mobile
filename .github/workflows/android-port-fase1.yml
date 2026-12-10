@@ -155,6 +155,8 @@ jobs:
         working-directory: android
         env:
           ALICE_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          # shown on the loading screen and in the Android settings (AliceActivity.versionLabel)
+          ALICE_VERSION_NAME: ${{ env.RELEASE_TAG_EFETIVA || format('build-{0}', github.run_number) }}
         run: ./gradlew assembleDebug --no-daemon
 
       - name: Conferir a assinatura do APK
