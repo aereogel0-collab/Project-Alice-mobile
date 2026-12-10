@@ -767,8 +767,22 @@ void state::render() { // called to render the frame may (and should) delay retu
 		}
 	}
 
-	// custom satellites: names, colours and flags from their saved designs (after a release or a load)
-	if(custom_designs_dirty.exchange(false, std::memory_order::acq_rel))
+	// The map label thread reads the fonts and the locale text while it makes labels (map_labels_state generate_text
+	// and update); this thread sets those states, so between them nothing else uses either.
+	bool const map_labels_busy = map_state.map_labels_current_state == map::map_labels_state::generate_text
+		|| map_state.map_labels_current_state == map::map_labels_state::update;
+
+	// Options -> Graphics -> Font: the new fonts, once the label thread and the game tick are out of the way
+	if(font_change_request.pending && !map_labels_busy) {
+		apply_font_change();
+		// labels made with the old font and not shown yet: make them again
+		if(!font_change_request.pending && map_state.map_labels_current_state != map::map_labels_state::idle)
+			map_state.map_labels_current_state = map::map_labels_state::generate_text;
+	}
+
+	// custom satellites: names, colours and flags from their saved designs (after a release or a load); the names go
+	// into the locale text
+	if(!map_labels_busy && custom_designs_dirty.exchange(false, std::memory_order::acq_rel))
 		nations::custom::apply_designs(*this);
 
 	auto game_state_was_updated = game_state_updated.exchange(false, std::memory_order::acq_rel);
@@ -1334,6 +1348,35 @@ std::string_view state::locale_string_view(uint32_t tag) const {
 	return std::string_view(locale_text_data.data() + tag, size_t(end_position - start_position));
 }
 
+void state::apply_font_change() {
+	// the game tick may read the locale text: wait for the current one to finish (not at all costs: a command such as
+	// loading a save holds this lock and waits for this thread, so try again next frame instead)
+	std::unique_lock<std::mutex> tick_lock;
+	if(network_mode == sys::network_mode_type::single_player) {
+		tick_lock = std::unique_lock<std::mutex>(ugly_ui_game_interaction_hack, std::try_to_lock);
+		if(!tick_lock.owns_lock())
+			return;
+	}
+	font_change_request.pending = false;
+	window::change_cursor(*this, window::cursor_type::busy);
+	user_settings.use_classic_fonts = font_change_request.classic;
+	std::memset(user_settings.custom_font, 0, sizeof(user_settings.custom_font));
+	std::memcpy(user_settings.custom_font, font_change_request.file, sizeof(user_settings.custom_font) - 1);
+	font_collection.change_locale(*this, font_collection.get_current_locale());
+	if(tick_lock.owns_lock())
+		tick_lock.unlock();
+	ui_state.for_each_root([&](ui::element_base& elm) {
+		elm.impl_on_reset_text(*this);
+	});
+	province_ownership_changed.store(true, std::memory_order::release); // map labels in the new font
+	game_state_updated.store(true, std::memory_order::release);
+	if(ui_state.tooltip)
+		ui_state.tooltip->set_visible(*this, false);
+	ui_state.last_tooltip = nullptr;
+	window::change_cursor(*this, window::cursor_type::normal_cancel_busy);
+	user_setting_changed = true;
+}
+
 void state::reset_locale_pool() {
 	locale_text_data.clear();
 	locale_key_to_text_sequence.clear();
@@ -1773,17 +1816,13 @@ void state::load_user_settings() {
 		user_settings.custom_font[sizeof(user_settings.custom_font) - 1] = 0;
 	}
 
-	// vanilla build: switch to Victoria 2's own fonts once on existing installs too (the marker file
-	// remembers it was done, so turning "classic fonts" off in the options afterwards sticks).
-	// Only for languages in Latin script: the bitmap fonts have no other glyphs.
-	if(!simple_fs::open_file(settings_location, NATIVE("vanilla_classic_fonts.dat"))) {
-		std::string_view const loc{ user_settings.locale };
-		bool const latin = !(loc.starts_with("ar") || loc.starts_with("zh") || loc.starts_with("ko") || loc.starts_with("ru")
-			|| loc.starts_with("ja") || loc.starts_with("uk") || loc.starts_with("he") || loc.starts_with("th"));
-		if(latin)
-			user_settings.use_classic_fonts = true;
+	// Project Alice's own fonts are the default again: switch existing installs over once (the marker file remembers
+	// it was done, so choosing another font in Options -> Graphics -> Font afterwards sticks)
+	if(!simple_fs::open_file(settings_location, NATIVE("alice_fonts_default.dat"))) {
+		user_settings.use_classic_fonts = false;
+		std::memset(user_settings.custom_font, 0, sizeof(user_settings.custom_font));
 		char const done = 1;
-		simple_fs::write_file(settings_location, NATIVE("vanilla_classic_fonts.dat"), &done, 1);
+		simple_fs::write_file(settings_location, NATIVE("alice_fonts_default.dat"), &done, 1);
 	}
 
 	// find most recent autosave

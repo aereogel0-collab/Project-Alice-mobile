@@ -30,11 +30,20 @@ inline std::string current_font_file(sys::state& state) {
 }
 
 inline bool font_choice_is_current(sys::state& state, font_choice const& c) {
-	if(c.classic || state.user_settings.use_classic_fonts)
-		return c.classic == state.user_settings.use_classic_fonts;
-	auto const current = current_font_file(state);
-	if(c.file.empty()) // Project Alice's fonts: no extra font, or one that is no longer installed
-		return current.empty() || nations::custom_flags::font_file(state, current).empty();
+	auto const& r = state.font_change_request;
+	bool const classic = r.pending ? r.classic : state.user_settings.use_classic_fonts;
+	if(c.classic || classic)
+		return c.classic == classic;
+	auto const current = r.pending ? std::string(r.file, strnlen(r.file, sizeof(r.file))) : current_font_file(state);
+	if(c.file.empty()) { // Project Alice's fonts: no extra font, or one that is no longer installed
+		if(current.empty())
+			return true;
+		for(auto const& f : nations::custom_flags::get(state).fonts) {
+			if(f.file == current)
+				return false;
+		}
+		return true;
+	}
 	return c.file == current;
 }
 
@@ -46,24 +55,15 @@ inline std::string current_font_name(sys::state& state) {
 	return std::string{};
 }
 
+// asks render() to switch fonts (state::apply_font_change): reloading fonts here, in the middle of a tap, would race the
+// map label thread
 inline void apply_font_choice(sys::state& state, font_choice const& c) {
-	auto& s = state.user_settings;
-	window::change_cursor(state, window::cursor_type::busy);
-	s.use_classic_fonts = c.classic;
-	std::memset(s.custom_font, 0, sizeof(s.custom_font));
+	auto& r = state.font_change_request;
+	r.classic = c.classic;
+	std::memset(r.file, 0, sizeof(r.file));
 	if(!c.classic && !c.file.empty())
-		std::memcpy(s.custom_font, c.file.data(), std::min(c.file.size(), sizeof(s.custom_font) - 1));
-	state.font_collection.change_locale(state, state.font_collection.get_current_locale());
-	state.ui_state.for_each_root([&](ui::element_base& elm) {
-		elm.impl_on_reset_text(state);
-	});
-	state.province_ownership_changed.store(true, std::memory_order::release); // map labels
-	state.game_state_updated.store(true, std::memory_order::release);
-	if(state.ui_state.tooltip)
-		state.ui_state.tooltip->set_visible(state, false);
-	state.ui_state.last_tooltip = nullptr;
-	window::change_cursor(state, window::cursor_type::normal_cancel_busy);
-	state.user_setting_changed = true;
+		std::memcpy(r.file, c.file.data(), std::min(c.file.size(), sizeof(r.file) - 1));
+	r.pending = true;
 }
 
 class font_picker_text : public simple_text_element_base {

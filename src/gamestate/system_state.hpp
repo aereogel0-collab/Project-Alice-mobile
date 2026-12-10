@@ -56,7 +56,7 @@ struct user_settings_s {
 	autosave_frequency autosaves = autosave_frequency::yearly;
 	bool bind_tooltip_mouse = true;
 	bool unit_disband_confirmation = false;
-	bool use_classic_fonts = true; // vanilla build: Victoria 2's own bitmap fonts by default
+	bool use_classic_fonts = false; // Victoria 2's bitmap fonts (Options -> Graphics -> Font); Project Alice's by default
 	char custom_font[64] = { 0 };   // a font of alice_extras/fonts used instead of the language's (classic fonts off)
 	bool left_mouse_click_hold_and_release = false;
 	bool outliner_views[14] = {true, true, true, true, true, true, true, true, true, true, true, true, true, true};
@@ -932,6 +932,11 @@ struct alignas(64) state {
 	std::atomic<bool> game_state_updated = false;                    // game state -> ui signal
 	std::atomic<bool> province_ownership_changed = true;                    // game state -> ui signal
 	std::atomic<bool> custom_designs_dirty = true;                          // custom satellites: re-apply names, colours, flags (ui)
+	struct {
+		bool pending = false;
+		bool classic = false;
+		char file[64] = { 0 };
+	} font_change_request; // Options -> Graphics -> Font, applied by render() when safe (ui thread only)
 	std::atomic<bool> save_list_updated = false;                     // game state -> ui signal
 	std::atomic<bool> quit_signaled = false;                         // ui -> game state signal
 	std::atomic<int32_t> actual_game_speed = 0;                      // ui -> game state message
@@ -1063,6 +1068,7 @@ struct alignas(64) state {
 	bool key_is_localized(std::string_view key) const;
 	dcon::text_key lookup_key(std::string_view text) const;
 
+	void apply_font_change(); // the font chosen in the options (font_change_request)
 	void reset_locale_pool();
 	void load_locale_strings(std::string_view locale_name);
 
