@@ -937,6 +937,7 @@ struct alignas(64) state {
 		bool classic = false;
 		char file[64] = { 0 };
 	} font_change_request; // Options -> Graphics -> Font, applied by render() when safe (ui thread only)
+	uint32_t font_generation = 0; // counts font changes: texts laid out before one are laid out again (ui thread)
 	std::atomic<bool> save_list_updated = false;                     // game state -> ui signal
 	std::atomic<bool> quit_signaled = false;                         // ui -> game state signal
 	std::atomic<int32_t> actual_game_speed = 0;                      // ui -> game state message

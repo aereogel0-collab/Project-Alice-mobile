@@ -611,7 +611,8 @@ ogl::color3f get_text_color(sys::state& state, text::text_color text_color) {
 }
 
 void button_element_base::set_button_text(sys::state& state, std::string const& new_text) {
-	if(new_text != cached_text) {
+	if(new_text != cached_text || cached_font_generation != state.font_generation) {
+		cached_font_generation = state.font_generation;
 		cached_text = new_text;
 		internal_layout.contents.clear();
 		internal_layout.number_of_lines = 0;
@@ -2532,7 +2533,8 @@ void line_graph::render(sys::state& state, int32_t x, int32_t y) noexcept {
 void simple_text_element_base::set_text(sys::state& state, std::string const& new_text) {
 	text_override = true;  
 	if(base_data.get_element_type() == element_type::button) {
-		if(new_text != cached_text) {
+		if(new_text != cached_text || cached_font_generation != state.font_generation) {
+			cached_font_generation = state.font_generation;
 			cached_text = new_text;
 			{
 				internal_layout.contents.clear();
@@ -2547,7 +2549,8 @@ void simple_text_element_base::set_text(sys::state& state, std::string const& ne
 			format_text(state);
 		}
 	} else if(base_data.get_element_type() == element_type::text) {
-		if(new_text != cached_text) {
+		if(new_text != cached_text || cached_font_generation != state.font_generation) {
+			cached_font_generation = state.font_generation;
 			cached_text = new_text;
 			{
 				internal_layout.contents.clear();

@@ -285,7 +285,8 @@ static text::alignment convert_align(template_project::aui_text_alignment a) {
 }
 
 void template_label::set_text(sys::state& state, std::string_view new_text) {
-	if(new_text != cached_text) {
+	if(new_text != cached_text || cached_font_generation != state.font_generation) {
+		cached_font_generation = state.font_generation;
 		template_project::text_region_template region;
 		grid_size_window* par = static_cast<grid_size_window*>(parent);
 
@@ -324,6 +325,12 @@ void template_label::on_create(sys::state& state) noexcept {
 }
 
 void template_label::render(sys::state& state, int32_t x, int32_t y) noexcept {
+	// laid out before a font change (e.g. on another page of a paged window): lay out again with the new font
+	if(cached_font_generation != state.font_generation && !cached_text.empty()) {
+		auto text_again = std::move(cached_text);
+		cached_text.clear();
+		set_text(state, text_again);
+	}
 	template_project::text_region_template region;
 	grid_size_window* par = static_cast<grid_size_window*>(parent);
 
@@ -366,7 +373,8 @@ void template_label::render(sys::state& state, int32_t x, int32_t y) noexcept {
 
 
 void template_mixed_button::set_text(sys::state& state, std::string_view new_text) {
-	if(new_text != cached_text) {
+	if(new_text != cached_text || cached_font_generation != state.font_generation) {
+		cached_font_generation = state.font_generation;
 		template_project::mixed_region_template region;
 		grid_size_window* par = static_cast<grid_size_window*>(parent);
 
@@ -412,6 +420,12 @@ void template_mixed_button::on_create(sys::state& state) noexcept {
 }
 
 void template_mixed_button::render(sys::state& state, int32_t x, int32_t y) noexcept {
+	// laid out before a font change (e.g. on another page of a paged window): lay out again with the new font
+	if(cached_font_generation != state.font_generation && !cached_text.empty()) {
+		auto text_again = std::move(cached_text);
+		cached_text.clear();
+		set_text(state, text_again);
+	}
 	template_project::mixed_region_template region;
 	grid_size_window* par = static_cast<grid_size_window*>(parent);
 
@@ -622,7 +636,8 @@ void template_mixed_button_ci::render(sys::state& state, int32_t x, int32_t y) n
 
 
 void template_text_button::set_text(sys::state& state, std::string_view new_text) {
-	if(new_text != cached_text) {
+	if(new_text != cached_text || cached_font_generation != state.font_generation) {
+		cached_font_generation = state.font_generation;
 		template_project::text_region_template region;
 		grid_size_window* par = static_cast<grid_size_window*>(parent);
 
@@ -667,6 +682,12 @@ void template_text_button::on_create(sys::state& state) noexcept {
 }
 
 void template_text_button::render(sys::state& state, int32_t x, int32_t y) noexcept {
+	// laid out before a font change (e.g. on another page of a paged window): lay out again with the new font
+	if(cached_font_generation != state.font_generation && !cached_text.empty()) {
+		auto text_again = std::move(cached_text);
+		cached_text.clear();
+		set_text(state, text_again);
+	}
 	template_project::text_region_template region;
 	grid_size_window* par = static_cast<grid_size_window*>(parent);
 
@@ -759,7 +780,8 @@ void template_text_button::render(sys::state& state, int32_t x, int32_t y) noexc
 
 
 void template_toggle_button::set_text(sys::state& state, std::string_view new_text) {
-	if(new_text != cached_text) {
+	if(new_text != cached_text || cached_font_generation != state.font_generation) {
+		cached_font_generation = state.font_generation;
 		template_project::toggle_region region;
 		grid_size_window* par = static_cast<grid_size_window*>(parent);
 
@@ -815,6 +837,12 @@ void template_toggle_button::on_create(sys::state& state) noexcept {
 }
 
 void template_toggle_button::render(sys::state& state, int32_t x, int32_t y) noexcept {
+	// laid out before a font change (e.g. on another page of a paged window): lay out again with the new font
+	if(cached_font_generation != state.font_generation && !cached_text.empty()) {
+		auto text_again = std::move(cached_text);
+		cached_text.clear();
+		set_text(state, text_again);
+	}
 	template_project::toggle_region mainregion;
 	template_project::color_region region;
 	grid_size_window* par = static_cast<grid_size_window*>(parent);

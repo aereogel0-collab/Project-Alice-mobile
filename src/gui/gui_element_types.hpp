@@ -150,6 +150,7 @@ class button_element_base : public opaque_element_base {
 protected:
 	text::layout internal_layout;
 	std::string cached_text;
+	uint32_t cached_font_generation = 0; // re-layout after a font change even if the text is the same
 	bool black_text = true;
 
 public:
@@ -247,6 +248,7 @@ public:
 class simple_text_element_base : public element_base {
 protected:
 	std::string cached_text;
+	uint32_t cached_font_generation = 0; // re-layout after a font change even if the text is the same
 	text::layout internal_layout;
 	bool text_override = false;  
 public:

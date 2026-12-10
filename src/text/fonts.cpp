@@ -408,6 +408,7 @@ void font_manager::change_locale(sys::state& state, dcon::locale_id l) {
 	}
 
 	state.reset_locale_pool();
+	++state.font_generation; // texts laid out with the old fonts or texts are laid out again when shown
 
 	auto fb_name = state.world.locale_get_fallback(l);
 	if(fb_name.size() > 0) {

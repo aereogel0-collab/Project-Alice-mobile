@@ -339,6 +339,7 @@ public:
 class template_label : public ui::element_base {
 protected:
 	std::string cached_text;
+	uint32_t cached_font_generation = 0; // re-layout after a font change even if the text is the same
 	text::layout internal_layout;
 public:
 	int32_t template_id = -1;
@@ -368,6 +369,7 @@ public:
 class template_text_button : public ui::element_base {
 protected:
 	std::string cached_text;
+	uint32_t cached_font_generation = 0; // re-layout after a font change even if the text is the same
 	text::layout internal_layout;
 public:
 	int32_t template_id = -1;
@@ -472,6 +474,7 @@ public:
 class template_mixed_button : public ui::element_base {
 protected:
 	std::string cached_text;
+	uint32_t cached_font_generation = 0; // re-layout after a font change even if the text is the same
 	text::layout internal_layout;
 public:
 	int32_t template_id = -1;
@@ -584,6 +587,7 @@ public:
 class template_toggle_button : public ui::element_base {
 protected:
 	std::string cached_text;
+	uint32_t cached_font_generation = 0; // re-layout after a font change even if the text is the same
 	text::layout internal_layout;
 private:
 	bool is_active = false;
