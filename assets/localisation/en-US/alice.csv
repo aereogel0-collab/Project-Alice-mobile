@@ -2226,3 +2226,34 @@ vanilla_budget_page2_spending;Daily spending
 vanilla_loan_can_borrow;Can still borrow:
 vanilla_party_policy_in_force;Your country already has this policy.
 vanilla_party_policy_differs;This party would change your current policy:
+vanilla_custom_title;Custom releasable
+vanilla_custom_row_desc;Choose the provinces yourself on the map, then give the new satellite a name, colour, ruling party and flag.
+vanilla_custom_hint;Tap your provinces on the map to add or remove them
+vanilla_custom_hint_flag;Tap any country on the map to copy its flag
+vanilla_custom_provinces;Provinces:
+vanilla_custom_name;Name:
+vanilla_custom_map_colour;Map
+vanilla_custom_flag_colours;Flag colours
+vanilla_custom_flag_colour;Flag colour
+vanilla_custom_party;Ruling party:
+vanilla_custom_pattern;Flag:
+vanilla_custom_pattern_copied;Copied flag
+vanilla_custom_copy_flag;Copy a flag
+vanilla_custom_tap_country;Tap a country on the map
+vanilla_custom_copied;Copied from
+vanilla_custom_create;Create
+vanilla_custom_err_war;You cannot release nations while at war.
+vanilla_custom_err_slots;You already have 16 custom countries in this game.
+vanilla_custom_err_provinces;Tap at least one of your provinces (not your capital, not occupied).
+vanilla_custom_err_name;Give the new country a name.
+vanilla_custom_err_party;No party is available for it yet.
+vanilla_custom_pattern_0;Horizontal tricolour
+vanilla_custom_pattern_1;Vertical tricolour
+vanilla_custom_pattern_2;Horizontal bicolour
+vanilla_custom_pattern_3;Vertical bicolour
+vanilla_custom_pattern_4;Nordic cross
+vanilla_custom_pattern_5;Centred cross
+vanilla_custom_pattern_6;Wide band
+vanilla_custom_pattern_7;Canton
+vanilla_custom_pattern_8;Border
+vanilla_custom_pattern_9;Hoist bars

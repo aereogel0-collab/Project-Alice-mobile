@@ -19,6 +19,7 @@
 #include "date_interface.cpp"
 #include "serialization.cpp"
 #include "nations.cpp"
+#include "custom_nations.cpp"
 #include "culture.cpp"
 #include "military.cpp"
 #include "logistics.cpp"

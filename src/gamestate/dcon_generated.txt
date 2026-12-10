@@ -4528,6 +4528,11 @@ object {
 		tag{ save }
 	}
 	property {
+		name{ custom_design }
+		type{ sys::custom_nation_design }
+		tag{ save }
+	}
+	property {
 		name{ stockpile_targets }
 		type{ array{commodity_id}{float} }
 		tag{ save }

@@ -1208,3 +1208,34 @@ alice_budget_tariffs_export;Aranceles de exportación
 vanilla_loan_can_borrow;Aún puede pedir prestado:
 vanilla_party_policy_in_force;Tu país ya tiene esta política.
 vanilla_party_policy_differs;Este partido cambiaría tu política actual:
+vanilla_custom_title;Liberable personalizado
+vanilla_custom_row_desc;Elige tú mismo las provincias en el mapa y dale al nuevo satélite un nombre, un color, un partido gobernante y una bandera.
+vanilla_custom_hint;Toca tus provincias en el mapa para añadirlas o quitarlas
+vanilla_custom_hint_flag;Toca cualquier país en el mapa para copiar su bandera
+vanilla_custom_provinces;Provincias:
+vanilla_custom_name;Nombre:
+vanilla_custom_map_colour;Mapa
+vanilla_custom_flag_colours;Colores de la bandera
+vanilla_custom_flag_colour;Color de la bandera
+vanilla_custom_party;Partido gobernante:
+vanilla_custom_pattern;Bandera:
+vanilla_custom_pattern_copied;Bandera copiada
+vanilla_custom_copy_flag;Copiar bandera
+vanilla_custom_tap_country;Toca un país en el mapa
+vanilla_custom_copied;Copiada de
+vanilla_custom_create;Crear
+vanilla_custom_err_war;No puedes liberar naciones mientras estás en guerra.
+vanilla_custom_err_slots;Ya tienes 16 países personalizados en esta partida.
+vanilla_custom_err_provinces;Toca al menos una de tus provincias (que no sea la capital ni esté ocupada).
+vanilla_custom_err_name;Ponle un nombre al nuevo país.
+vanilla_custom_err_party;Todavía no hay ningún partido disponible.
+vanilla_custom_pattern_0;Tricolor horizontal
+vanilla_custom_pattern_1;Tricolor vertical
+vanilla_custom_pattern_2;Bicolor horizontal
+vanilla_custom_pattern_3;Bicolor vertical
+vanilla_custom_pattern_4;Cruz nórdica
+vanilla_custom_pattern_5;Cruz centrada
+vanilla_custom_pattern_6;Franja ancha
+vanilla_custom_pattern_7;Cantón
+vanilla_custom_pattern_8;Borde
+vanilla_custom_pattern_9;Barras al asta

@@ -7,6 +7,7 @@
 #include "text.hpp"
 #include "gui_templates.hpp"
 #include "gui_listbox_templates.hpp"
+#include "gui_custom_release.hpp"
 
 namespace ui {
 
@@ -111,19 +112,127 @@ public:
 	}
 };
 
+// The last row of the list (an empty identity) is "Custom releasable": a satellite made from provinces the player
+// taps on the map, with a name, colour, party and flag of their choice (gui_custom_release.hpp).
+inline bool is_custom_release_row(sys::state& state, element_base* parent) {
+	return !retrieve<dcon::national_identity_id>(state, parent);
+}
+
+class release_option_name : public generic_name_text<dcon::national_identity_id> {
+public:
+	void on_update(sys::state& state) noexcept override {
+		if(is_custom_release_row(state, parent))
+			set_text(state, text::produce_simple_string(state, "vanilla_custom_title"));
+		else
+			generic_name_text<dcon::national_identity_id>::on_update(state);
+	}
+};
+
+// the custom row shows a plain white flag with the pattern outline of a tricolour
+class release_option_flag : public flag_button {
+	GLuint custom_texture = 0;
+public:
+	~release_option_flag() {
+		if(custom_texture)
+			glDeleteTextures(1, &custom_texture);
+	}
+	void on_update(sys::state& state) noexcept override {
+		if(is_custom_release_row(state, parent)) {
+			if(!custom_texture) {
+				sys::custom_nation_design d;
+				d.flag_colors[0] = nations::custom::rgb(225, 225, 225);
+				d.flag_colors[1] = nations::custom::rgb(245, 245, 245);
+				d.flag_colors[2] = nations::custom::rgb(225, 225, 225);
+				auto pixels = nations::custom::paint_flag(d);
+				custom_texture = ogl::make_gl_texture(pixels.data(), uint32_t(nations::custom::flag_width), uint32_t(nations::custom::flag_height), 4);
+				if(custom_texture)
+					ogl::set_gltex_parameters(custom_texture, GL_TEXTURE_2D, GL_LINEAR_MIPMAP_NEAREST, GL_CLAMP_TO_EDGE);
+			}
+			flag_texture_handle = custom_texture;
+		} else {
+			flag_button::on_update(state);
+		}
+	}
+	tooltip_behavior has_tooltip(sys::state& state) noexcept override {
+		return is_custom_release_row(state, parent) ? tooltip_behavior::no_tooltip : flag_button::has_tooltip(state);
+	}
+	void button_action(sys::state& state) noexcept override {
+		if(!is_custom_release_row(state, parent))
+			flag_button::button_action(state);
+	}
+};
+
+class release_option_type : public national_identity_vassal_type_text {
+public:
+	void on_update(sys::state& state) noexcept override {
+		if(is_custom_release_row(state, parent))
+			set_text(state, text::produce_simple_string(state, "satellite"));
+		else
+			national_identity_vassal_type_text::on_update(state);
+	}
+};
+
+class release_option_description : public release_nation_description_text {
+public:
+	void populate_layout(sys::state& state, text::endless_layout& contents, dcon::national_identity_id id) noexcept override {
+		if(!id) {
+			auto box = text::open_layout_box(contents);
+			text::add_to_layout_box(state, contents, box, text::produce_simple_string(state, "vanilla_custom_row_desc"));
+			text::close_layout_box(contents, box);
+		} else {
+			release_nation_description_text::populate_layout(state, contents, id);
+		}
+	}
+};
+
+class release_option_button : public release_nation_button {
+public:
+	void on_update(sys::state& state) noexcept override {
+		if(is_custom_release_row(state, parent)) {
+			disabled = state.world.nation_get_is_at_war(state.local_player_nation) || !nations::custom::free_identity(state)
+				|| state.world.nation_get_owned_province_count(state.local_player_nation) < 2;
+		} else {
+			release_nation_button::on_update(state);
+		}
+	}
+	void update_tooltip(sys::state& state, int32_t x, int32_t y, text::columnar_layout& contents) noexcept override {
+		if(is_custom_release_row(state, parent)) {
+			auto box = text::open_layout_box(contents, 0);
+			if(state.world.nation_get_is_at_war(state.local_player_nation))
+				text::add_to_layout_box(state, contents, box, text::produce_simple_string(state, "vanilla_custom_err_war"), text::text_color::red);
+			else if(!nations::custom::free_identity(state))
+				text::add_to_layout_box(state, contents, box, text::produce_simple_string(state, "vanilla_custom_err_slots"), text::text_color::red);
+			else if(state.world.nation_get_owned_province_count(state.local_player_nation) < 2)
+				text::add_to_layout_box(state, contents, box, text::produce_simple_string(state, "vanilla_custom_err_provinces"), text::text_color::red);
+			else
+				text::add_to_layout_box(state, contents, box, text::produce_simple_string(state, "vanilla_custom_hint"));
+			text::close_layout_box(contents, box);
+		} else {
+			release_nation_button::update_tooltip(state, x, y, contents);
+		}
+	}
+	void button_action(sys::state& state) noexcept override {
+		if(is_custom_release_row(state, parent))
+			start_custom_release(state);
+		else
+			release_nation_button::button_action(state);
+	}
+};
+
 class release_nation_option : public listbox_row_element_base<dcon::national_identity_id> {
 public:
 	std::unique_ptr<element_base> make_child(sys::state& state, std::string_view name, dcon::gui_def_id id) noexcept override {
 		if(name == "name") {
-			return make_element_by_type<generic_name_text<dcon::national_identity_id>>(state, id);
+			return make_element_by_type<release_option_name>(state, id);
 		} else if(name == "country_flag") {
-			return make_element_by_type<flag_button>(state, id);
+			return make_element_by_type<release_option_flag>(state, id);
 		} else if(name == "type") {
-			return make_element_by_type<national_identity_vassal_type_text>(state, id);
+			return make_element_by_type<release_option_type>(state, id);
 		} else if(name == "desc") {
-			return make_element_by_type<release_nation_description_text>(state, id);
+			return make_element_by_type<release_option_description>(state, id);
 		} else if(name == "country_release_vassal") {
-			return make_element_by_type<release_nation_button>(state, id);
+			auto ptr = make_element_by_type<release_option_button>(state, id);
+			return ptr;
 		} else {
 			return nullptr;
 		}
@@ -163,6 +272,7 @@ public:
 			else
 				return a.index() < b.index();
 		});
+		row_contents.push_back(dcon::national_identity_id{}); // "Custom releasable", always last
 		update(state);
 	}
 };

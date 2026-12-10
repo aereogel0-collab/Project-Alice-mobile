@@ -7128,4 +7128,154 @@ guiTypes = {
 		Orientation = "UPPER_LEFT"
 		extends="diplomacy_country_facts"
     }
+
+	# release nations -> custom releasable: the panel shown while the player taps provinces on the map
+	# (vanilla dialog art: SandboxFloaterBackground and default_popup_banner like the release confirmation)
+	windowType = {
+		name = "alice_custom_release_window"
+		position = { -510 40 }
+		size = { 500 540 }
+		moveable = 0
+		Orientation = "UPPER_RIGHT"
+		guiButtonType = {
+			name = "background"
+			quadTextureSprite = "SandboxFloaterBackground"
+			position = { 0 0 }
+		}
+		iconType = {
+			name = "banner"
+			spriteType = "GFX_default_popup_banner"
+			position = { -7 42 }
+			Orientation = "UPPER_LEFT"
+		}
+		instantTextBoxType = {
+			name = "title"
+			position = { 0 50 }
+			font = "vic_22_bl"
+			borderSize = { 4 8 }
+			maxsize = { 500 32 }
+			format = centre
+		}
+		instantTextBoxType = {
+			name = "hint"
+			position = { 30 96 }
+			font = "vic_18"
+			maxsize = { 440 20 }
+			format = centre
+		}
+		instantTextBoxType = {
+			name = "province_count"
+			position = { 30 118 }
+			font = "vic_18"
+			maxsize = { 440 20 }
+			format = centre
+		}
+		instantTextBoxType = {
+			name = "name_label"
+			position = { 30 152 }
+			font = "vic_18"
+			maxsize = { 96 20 }
+			format = left
+		}
+		editBoxType = {
+			name = "name_edit"
+			position = { 130 146 }
+			size = { 340 32 }
+			textureFile = "gfx\\interface\\small_tiles_dialog.dds"
+			font = "vic_18"
+			borderSize = { 8 4 }
+			text = ""
+			orientation = "UPPER_LEFT"
+		}
+		instantTextBoxType = {
+			name = "map_colour_label"
+			position = { 30 190 }
+			font = "vic_18"
+			maxsize = { 110 20 }
+			format = centre
+		}
+		instantTextBoxType = {
+			name = "flag_colour_label"
+			position = { 160 190 }
+			font = "vic_18"
+			maxsize = { 300 20 }
+			format = centre
+		}
+		instantTextBoxType = {
+			name = "party_label"
+			position = { 30 318 }
+			font = "vic_18"
+			maxsize = { 160 20 }
+			format = left
+		}
+		guiButtonType = {
+			name = "party_prev"
+			position = { 196 318 }
+			quadTextureSprite = "GFX_slider_left"
+		}
+		instantTextBoxType = {
+			name = "party_name"
+			position = { 220 318 }
+			font = "vic_18"
+			maxsize = { 222 20 }
+			format = centre
+		}
+		guiButtonType = {
+			name = "party_next"
+			position = { 448 318 }
+			quadTextureSprite = "GFX_slider_right"
+		}
+		instantTextBoxType = {
+			name = "pattern_label"
+			position = { 30 352 }
+			font = "vic_18"
+			maxsize = { 160 20 }
+			format = left
+		}
+		guiButtonType = {
+			name = "pattern_prev"
+			position = { 196 352 }
+			quadTextureSprite = "GFX_slider_left"
+		}
+		instantTextBoxType = {
+			name = "pattern_name"
+			position = { 220 352 }
+			font = "vic_18"
+			maxsize = { 222 20 }
+			format = centre
+		}
+		guiButtonType = {
+			name = "pattern_next"
+			position = { 448 352 }
+			quadTextureSprite = "GFX_slider_right"
+		}
+		guiButtonType = {
+			name = "copy_flag"
+			position = { 170 392 }
+			quadTextureSprite = "GFX_button_standard_144"
+			buttonText = "vanilla_custom_copy_flag"
+			buttonFont = "vic_18_black"
+		}
+		instantTextBoxType = {
+			name = "copy_status"
+			position = { 170 428 }
+			font = "vic_18"
+			maxsize = { 300 20 }
+			format = left
+		}
+		guiButtonType = {
+			name = "cancel"
+			position = { 25 480 }
+			quadTextureSprite = "GFX_button_standard_144"
+			buttonText = "CANCEL"
+			buttonFont = "vic_18_black"
+		}
+		guiButtonType = {
+			name = "create"
+			position = { 331 480 }
+			quadTextureSprite = "GFX_button_standard_144"
+			buttonText = "vanilla_custom_create"
+			buttonFont = "vic_18_black"
+		}
+	}
 }

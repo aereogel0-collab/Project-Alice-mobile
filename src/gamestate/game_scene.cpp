@@ -45,9 +45,18 @@ void switch_scene(sys::state& state, scene_id ui_scene) {
 
 		break;
 
+	case scene_id::in_game_custom_release:
+		if(state.current_scene.id != scene_id::in_game_custom_release)
+			state.stored_map_mode = state.map_state.active_map_mode;
+		state.current_scene = custom_release_scene();
+		state.set_selected_province(dcon::province_id{});
+		map_mode::set_map_mode(state, map_mode::mode::custom_release_select);
+		break;
+
 	case scene_id::in_game_basic:
 		// Bring back remembered map mode we had before the selector
-		if(state.current_scene.id == scene_id::in_game_state_selector || state.current_scene.id == scene_id::in_game_national_identity_selector) {
+		if(state.current_scene.id == scene_id::in_game_state_selector || state.current_scene.id == scene_id::in_game_national_identity_selector
+			|| state.current_scene.id == scene_id::in_game_custom_release) {
 			map_mode::set_map_mode(state, state.stored_map_mode);
 		}
 
@@ -1444,6 +1453,52 @@ ui::element_base* root_game_wargoal_state_selection(sys::state& state) {
 
 ui::element_base* root_game_national_identity_selection(sys::state& state) {
 	return state.ui_state.select_national_identity_root.get();
+}
+
+ui::element_base* root_game_custom_release(sys::state& state) {
+	return state.ui_state.custom_release_root.get();
+}
+
+void custom_release_province_tapped(sys::state& state) {
+	auto prov = state.map_state.selected_province;
+	if(!prov)
+		return;
+	auto& draft = nations::custom::draft;
+	if(draft.picking_flag) {
+		// copies the flag of the country owning the tapped land
+		auto owner = state.world.province_get_nation_from_province_ownership(prov);
+		auto ident = state.world.nation_get_identity_from_identity_holder(owner);
+		if(owner && ident && !nations::custom::is_custom(state, ident)) {
+			draft.data.design.flag_copy_of = uint16_t(ident.index() + 1);
+			draft.picking_flag = false;
+			sound::play_interface_sound(state, sound::get_click_sound(state), state.user_settings.interface_volume * state.user_settings.master_volume);
+		}
+	} else if(nations::custom::toggle_draft_province(state, prov)) {
+		sound::play_interface_sound(state, sound::get_click_sound(state), state.user_settings.interface_volume * state.user_settings.master_volume);
+		map_mode::set_map_mode(state, map_mode::mode::custom_release_select);
+	}
+	state.ui_state.custom_release_root->impl_on_update(state);
+}
+
+void leave_custom_release(sys::state& state) {
+	nations::custom::draft.active = false;
+	nations::custom::draft.picking_flag = false;
+	switch_scene(state, scene_id::in_game_basic);
+	state.ui_state.root->impl_on_update(state);
+}
+
+void custom_release_hotkeys(sys::state& state, sys::virtual_key keycode, sys::key_modifiers mod) {
+	if(state.ui_state.custom_release_root->impl_on_key_down(state, keycode, mod) != ui::message_result::consumed) {
+		state.map_state.on_key_down(keycode, mod);
+		if(keycode == sys::virtual_key::ESCAPE) {
+			if(nations::custom::draft.picking_flag) {
+				nations::custom::draft.picking_flag = false;
+				state.ui_state.custom_release_root->impl_on_update(state);
+			} else {
+				leave_custom_release(state);
+			}
+		}
+	}
 }
 
 }

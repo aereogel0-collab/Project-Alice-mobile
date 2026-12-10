@@ -21,6 +21,18 @@
 
 namespace sys {
 
+// A player-made satellite (Release nations -> custom releasable). Saved with the nation that holds one of the
+// spare "custom" national identities; plain bytes only (it is copied as is into saves).
+struct custom_nation_design {
+	static constexpr uint32_t name_bytes = 48;
+	char name[name_bytes] = { 0 };     // UTF-8, zero terminated
+	uint32_t map_color = 0;             // 0x00BBGGRR (sys::pack_color)
+	uint32_t flag_colors[3] = { 0, 0, 0 };
+	uint16_t flag_copy_of = 0;          // national_identity index + 1 whose flag is copied; 0 = drawn from the pattern
+	uint8_t flag_pattern = 0;           // see ui::custom_flag_pattern
+	uint8_t in_use = 0;                 // 1 once a satellite was made with this design
+};
+
 struct gamerule_option {
 	dcon::text_key name;
 

@@ -1707,6 +1707,7 @@ void populate_map_tooltip(sys::state& state, text::columnar_layout& contents, dc
 		political_map_tt_box(state, contents, prov);
 		break;
 	case map_mode::mode::nation_identity_select:
+	case map_mode::mode::custom_release_select:
 		political_map_tt_box(state, contents, prov);
 		break;
 	case map_mode::mode::political:

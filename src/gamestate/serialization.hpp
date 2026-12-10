@@ -190,7 +190,7 @@ inline uint8_t const* deserialize(uint8_t const* ptr_in, ankerl::unordered_dense
 	return ptr_in + sizeof(uint32_t) + sizeof(vec.values()[0]) * length;
 }
 
-constexpr inline uint32_t save_file_version = 45;
+constexpr inline uint32_t save_file_version = 46; // 46: nation.custom_design, custom satellite identities
 constexpr inline uint32_t scenario_file_version = 141 + save_file_version; // 140: treasury_percentage effect, 141: common/event_modifiers folder
 
 struct scenario_header {

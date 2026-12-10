@@ -13,6 +13,7 @@
 #include "gui_combat.hpp"
 #include "gui_chat_window.hpp"
 #include "gui_national_identity_select.hpp"
+#include "gui_custom_release.hpp"
 #include "gui_error_window.hpp"
 #include "gui_leaders.hpp"
 #include "gui_units.hpp"
@@ -144,6 +145,15 @@ void create_in_game_windows(sys::state& state) {
 		auto def = state.ui_state.defs_by_name.find(key)->second.definition;
 		auto window = ui::make_element_by_type<ui::map_national_identity_select_window>(state, def);
 		state.ui_state.select_national_identity_root->add_child_to_front(std::move(window));
+	}
+	// release nations -> custom releasable: the design panel shown while provinces are tapped on the map
+	{
+		auto key = state.lookup_key("alice_custom_release_window");
+		if(auto it = state.ui_state.defs_by_name.find(key); it != state.ui_state.defs_by_name.end()) {
+			auto window = ui::make_element_by_type<ui::custom_release_window>(state, it->second.definition);
+			state.ui_state.custom_release_window = window.get();
+			state.ui_state.custom_release_root->add_child_to_front(std::move(window));
+		}
 	}
 	// create ui for army selector
 	{

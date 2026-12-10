@@ -26,6 +26,7 @@
 #include "military_templates.hpp"
 #include "economy_pops.hpp"
 #include "user_interactions.hpp"
+#include "custom_nations.hpp"
 #include "serialization.hpp"
 #include "province_templates.hpp"
 #include "gui_event.hpp"
@@ -766,6 +767,9 @@ void state::render() { // called to render the frame may (and should) delay retu
 		}
 	}
 
+	// custom satellites: names, colours and flags from their saved designs (after a release or a load)
+	if(custom_designs_dirty.exchange(false, std::memory_order::acq_rel))
+		nations::custom::apply_designs(*this);
 
 	auto game_state_was_updated = game_state_updated.exchange(false, std::memory_order::acq_rel);
 #ifdef __ANDROID__
@@ -1396,6 +1400,7 @@ void state::load_locale_strings(std::string_view locale_name) {
 			text::consume_csv_file(*this, content.data, content.file_size, 1, true);
 		}
 	}
+	custom_designs_dirty.store(true, std::memory_order::release); // the custom satellites' names live in the locale text
 }
 
 bool state::key_is_localized(dcon::text_key tag) const {
@@ -2697,6 +2702,70 @@ void state::load_scenario_data(parsers::error_handler& err, sys::year_month_day 
 		}
 	});
 
+	// Spare national identities for player-made satellites (Release nations -> custom releasable), tagged #00.. so
+	// they never clash with a real tag. Each gets one party per ideology with the policies of an existing party of
+	// that ideology (the one that lasts longest) and the earliest start date of that ideology's parties. Name, colours
+	// and flag come from the player's design (custom_nations.hpp).
+	{
+		struct party_template {
+			dcon::political_party_id source;
+			sys::date start;
+			bool has_start = true;
+		};
+		std::vector<party_template> per_ideology(world.ideology_size());
+		world.for_each_political_party([&](dcon::political_party_id p) {
+			auto ideology = world.political_party_get_ideology(p).id;
+			if(!ideology)
+				return;
+			auto& t = per_ideology[ideology.index()];
+			auto const start = world.political_party_get_start_date(p);
+			auto const end = world.political_party_get_end_date(p);
+			if(!t.source) {
+				t.source = p;
+				t.start = start;
+				t.has_start = bool(start);
+				return;
+			}
+			auto const current_end = world.political_party_get_end_date(t.source);
+			if(current_end && (!end || end > current_end))
+				t.source = p;
+			if(!start)
+				t.has_start = false;
+			else if(t.has_start && start < t.start)
+				t.start = start;
+		});
+		for(uint32_t i = 0; i < nations::custom::identity_count; ++i) {
+			char const c1 = char('0' + (i / 10) % 10);
+			char const c2 = char('0' + i % 10);
+			std::string const tag{ nations::custom::tag_marker, c1, c2 };
+			auto ident = world.create_national_identity();
+			world.national_identity_set_identifying_int(ident, nations::tag_to_int(nations::custom::tag_marker, c1, c2));
+			world.national_identity_set_name(ident, add_key_win1252(tag));
+			world.national_identity_set_adjective(ident, add_key_win1252(tag + "_ADJ"));
+			world.national_identity_set_color(ident, sys::pack_color(150, 150, 150));
+			world.national_identity_set_is_not_releasable(ident, true);
+			dcon::political_party_id first{};
+			uint8_t count = 0;
+			for(auto ideology : world.in_ideology) {
+				auto const& t = per_ideology[ideology.id.index()];
+				auto party = world.create_political_party();
+				if(!first)
+					first = party;
+				++count;
+				world.political_party_set_ideology(party, ideology);
+				world.political_party_set_name(party, ideology.get_name());
+				if(t.has_start)
+					world.political_party_set_start_date(party, t.start);
+				if(t.source) {
+					for(auto pi : culture_definitions.party_issues)
+						world.political_party_set_party_issues(party, pi, world.political_party_get_party_issues(t.source, pi));
+				}
+			}
+			world.national_identity_set_political_party_first(ident, first);
+			world.national_identity_set_political_party_count(ident, count);
+		}
+	}
+
 	world.province_resize_rgo_size(world.commodity_size());
 	world.province_resize_rgo_potential(world.commodity_size());
 	world.province_resize_rgo_efficiency(world.commodity_size());
@@ -3690,6 +3759,8 @@ void state::load_scenario_data(parsers::error_handler& err, sys::year_month_day 
 		auto gfx_dir = open_directory(root, NATIVE("gfx"));
 		auto flags_dir = open_directory(gfx_dir, NATIVE("flags"));
 		for(auto nid : world.in_national_identity) {
+			if(nations::custom::is_custom_tag(nid.get_identifying_int()))
+				continue; // custom satellites draw their own flags
 			native_string tag_native = simple_fs::win1250_to_native(nations::int_to_tag(nid.get_identifying_int()));
 			if(auto f = simple_fs::peek_file(flags_dir, tag_native + NATIVE(".tga")); !f) {
 				err.accumulated_warnings += "Flag missing " + simple_fs::native_to_utf8(tag_native) + ".tga\n";
@@ -4688,6 +4759,8 @@ void state::on_scenario_load() {
 }
 
 void state::fill_unsaved_data() { // reconstructs derived values that are not directly saved after a save has been loaded
+	nations::custom::restore_after_load(*this); // custom satellites: map colours (names and flags: custom_designs_dirty)
+	custom_designs_dirty.store(true, std::memory_order::release);
 	// reset ui gamerule settings to match the actual setting of the save
 	gamerule::restore_gamerule_ui_settings(*this);
 	great_nations.reserve(int32_t(defines.great_nations_count));

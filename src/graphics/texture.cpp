@@ -1,6 +1,7 @@
 #include "texture.hpp"
 #include "system_state.hpp"
 #include "simple_fs.hpp"
+#include "custom_nations.hpp"
 
 #define STB_IMAGE_IMPLEMENTATION 1
 #define STBI_NO_STDIO 1
@@ -892,6 +893,24 @@ native_string flag_type_to_name(sys::state& state, dcon::government_flag_id type
 	return NATIVE("");
 }
 
+void invalidate_flag_textures(sys::state& state, dcon::national_identity_id nat_id) {
+	if(!nat_id)
+		return;
+	auto const per_identity = std::max(uint32_t(1), uint32_t(state.world.government_flag_size()));
+	for(uint32_t offset = 0; offset < per_identity; ++offset) {
+		auto const index = state.ui_defs.textures.size() + (1 + nat_id.index()) * state.world.government_flag_size() + offset;
+		if(index >= state.open_gl.asset_textures.size())
+			continue;
+		auto& tex = state.open_gl.asset_textures[dcon::texture_id{ dcon::texture_id::value_base_t(index) }];
+		if(tex.loaded) {
+			if(tex.texture_handle)
+				glDeleteTextures(1, &tex.texture_handle);
+			tex.texture_handle = 0;
+			tex.loaded = false;
+		}
+	}
+}
+
 GLuint get_flag_handle(sys::state& state, dcon::national_identity_id nat_id, dcon::government_flag_id type) {
 	auto masq_nat_id = state.world.nation_get_masquerade_identity(state.world.national_identity_get_nation_from_identity_holder(nat_id));
 	if(!masq_nat_id) {
@@ -916,6 +935,26 @@ GLuint get_flag_handle(sys::state& state, dcon::national_identity_id nat_id, dco
 
 	if(state.open_gl.asset_textures[id].loaded) {
 		return state.open_gl.asset_textures[id].texture_handle;
+	} else if(nations::custom::is_custom(state, masq_nat_id)) {
+		// custom satellite: a copy of another country's flag, or drawn from the player's pattern
+		auto const* d = nations::custom::design_of(state, masq_nat_id);
+		if(d && d->flag_copy_of) {
+			auto copied = dcon::national_identity_id(dcon::national_identity_id::value_base_t(d->flag_copy_of - 1));
+			if(state.world.national_identity_is_valid(copied) && !nations::custom::is_custom(state, copied))
+				return get_flag_handle(state, copied, type);
+		}
+		sys::custom_nation_design neutral;
+		neutral.flag_colors[0] = neutral.flag_colors[1] = neutral.flag_colors[2] = nations::custom::rgb(150, 150, 150);
+		auto pixels = nations::custom::paint_flag(d ? *d : neutral);
+		auto& tex = state.open_gl.asset_textures[id];
+		tex.texture_handle = ogl::make_gl_texture(pixels.data(), uint32_t(nations::custom::flag_width), uint32_t(nations::custom::flag_height), 4);
+		if(tex.texture_handle)
+			ogl::set_gltex_parameters(tex.texture_handle, GL_TEXTURE_2D, GL_LINEAR_MIPMAP_NEAREST, GL_CLAMP_TO_EDGE);
+		tex.size_x = nations::custom::flag_width;
+		tex.size_y = nations::custom::flag_height;
+		tex.channels = 4;
+		tex.loaded = true;
+		return tex.texture_handle;
 	} else { // load from file
 		native_string file_str;
 		file_str += NATIVE("gfx");

@@ -64,6 +64,7 @@ struct state {
 	std::unique_ptr<element_base> end_screen;
 	std::unique_ptr<element_base> select_states_legend;
 	std::unique_ptr<element_base> select_national_identity_root;
+	std::unique_ptr<element_base> custom_release_root; // release nations -> custom releasable
 	std::unique_ptr<element_base> army_group_selector_root;
 	std::unique_ptr<element_base> army_group_deselector_root;
 	std::unique_ptr<element_base> economy_viewer_root;
@@ -83,6 +84,8 @@ struct state {
 			func(*nation_picker);
 		if(select_national_identity_root)
 			func(*select_national_identity_root);
+		if(custom_release_root)
+			func(*custom_release_root);
 		if(army_group_selector_root)
 			func(*army_group_selector_root);
 		if(army_group_deselector_root)
@@ -112,6 +115,7 @@ struct state {
 	element_base* topbar_window = nullptr;
 	element_base* topbar_subwindow = nullptr; // current tab window
 	element_base* province_window = nullptr;
+	element_base* custom_release_window = nullptr; // release nations -> custom releasable (gui_custom_release.hpp)
 	element_base* search_window = nullptr;
 	element_base* ledger_window = nullptr;
 	element_base* r_ledger_window = nullptr; // end screen ledger window

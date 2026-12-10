@@ -99,6 +99,7 @@ ui::element_base* root_game_battleplanner(sys::state& state);
 ui::element_base* root_game_battleplanner_unit_selection(sys::state& state);
 ui::element_base* root_game_wargoal_state_selection(sys::state& state);
 ui::element_base* root_game_national_identity_selection(sys::state& state);
+void leave_custom_release(sys::state& state);
 ui::element_base* root_game_battleplanner_add_army(sys::state& state);
 ui::element_base* root_game_economy_viewer(sys::state& state);
 
@@ -286,6 +287,35 @@ inline scene_properties national_identity_selector() {
 		.on_province_selected = select_national_identity_from_selected_province,
 		.keycode_mapping = replace_keycodes_map_movement,
 		.handle_hotkeys_key_down = nation_identity_selector_hotkeys,
+		.handle_hotkeys_key_up = do_nothing_hotkeys,
+		.console_log = console_log_other
+	};
+}
+
+void custom_release_province_tapped(sys::state& state);
+void custom_release_hotkeys(sys::state& state, sys::virtual_key keycode, sys::key_modifiers mod);
+ui::element_base* root_game_custom_release(sys::state& state);
+
+// release nations -> custom releasable: the player taps provinces and designs the satellite; time stays paused
+inline scene_properties custom_release_scene() {
+	return scene_properties{
+		.id = scene_id::in_game_custom_release,
+
+		.get_root = root_game_custom_release,
+
+		.enforced_pause = true,
+
+		.borders = borders_granularity::province,
+
+		.rbutton_selected_units = do_nothing_province_target,
+		.rbutton_province = do_nothing_province_target,
+		.allow_drag_selection = false,
+		.on_drag_start = do_nothing_screen,
+		.drag_selection = do_nothing_screen,
+		.lbutton_up = do_nothing,
+		.on_province_selected = custom_release_province_tapped,
+		.keycode_mapping = replace_keycodes_map_movement,
+		.handle_hotkeys_key_down = custom_release_hotkeys,
 		.handle_hotkeys_key_up = do_nothing_hotkeys,
 		.console_log = console_log_other
 	};

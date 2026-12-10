@@ -22,6 +22,8 @@ class texture;
 GLuint get_texture_handle(sys::state& state, dcon::texture_id id, bool keep_data);
 native_string flag_type_to_name(sys::state& state, dcon::government_flag_id type);
 GLuint get_flag_handle(sys::state& state, dcon::national_identity_id nat_id, dcon::government_flag_id type);
+// drops the cached flags of an identity (custom satellites: their design changed); render thread only
+void invalidate_flag_textures(sys::state& state, dcon::national_identity_id nat_id);
 GLuint get_rebel_flag_handle(sys::state& state, dcon::rebel_faction_id faction);
 GLuint get_rebel_flag_overlay(sys::state& state);
 GLuint load_file_and_return_handle(native_string const& native_name, simple_fs::file_system const& fs, texture& asset_texture, bool keep_data);
@@ -58,6 +60,7 @@ public:
 	friend GLuint load_file_and_return_handle(native_string const& native_name, simple_fs::file_system const& fs,
 			texture& asset_texture, bool keep_data);
 	friend GLuint get_flag_handle(sys::state& state, dcon::national_identity_id nat_id, dcon::government_flag_id type);
+	friend void invalidate_flag_textures(sys::state& state, dcon::national_identity_id nat_id);
 	friend GLuint get_rebel_flag_handle(sys::state& state, dcon::rebel_faction_id faction);
 	friend GLuint get_late_load_texture_handle(sys::state& state, dcon::texture_id& id, std::string_view asset_name);
 };

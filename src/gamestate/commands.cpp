@@ -4673,6 +4673,16 @@ void execute_repay_loan(sys::state& state, dcon::nation_id source, float amount)
 	economy::settle_nation_loans(state, source, before); // every creditor is paid back the same share
 }
 
+// release nations -> custom releasable: a satellite made from provinces the player tapped, with their own design
+void custom_release(sys::state& state, dcon::nation_id source, nations::custom::release_data const& data) {
+	command_data p{ command_type::custom_release, state.local_player_id };
+	p << data;
+	add_to_command_queue(state, p);
+}
+bool can_custom_release(sys::state& state, dcon::nation_id source, nations::custom::release_data const& data) {
+	return nations::custom::can_release(state, source, data);
+}
+
 void toggle_unit_ai_control(sys::state& state, dcon::nation_id source, dcon::army_id a) {
 
 	command_data p{ command_type::toggle_unit_ai_control, state.local_player_id };
@@ -7340,6 +7350,10 @@ bool can_perform_command(sys::state& state, command_data& c) {
 	{
 		return can_repay_loan(state, source, c.get_payload<loan_data>().amount);
 	}
+	case command_type::custom_release:
+	{
+		return can_custom_release(state, source, c.get_payload<nations::custom::release_data>());
+	}
 
 		// common mp commands
 	case command_type::chat_message:
@@ -8372,6 +8386,11 @@ void execute_command(sys::state& state, command_data& c) {
 	case command_type::repay_loan:
 	{
 		execute_repay_loan(state, source_nation, c.get_payload<loan_data>().amount);
+		break;
+	}
+	case command_type::custom_release:
+	{
+		nations::custom::execute_release(state, source_nation, c.get_payload<nations::custom::release_data>());
 		break;
 	}
 	}

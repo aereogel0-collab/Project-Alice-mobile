@@ -55,6 +55,7 @@ enum class mode : uint8_t {
 	supply_route_efficiency = 0x30,
 	state_select = 0x31,
 	nation_identity_select = 0x32,
+	custom_release_select = 0x33, // release nations -> custom releasable: tapping provinces
 
 	handled_from_outside = 0xff
 };

@@ -7,6 +7,7 @@
 #include "dcon_generated_ids.hpp"
 #include "province.hpp"
 #include "nations.hpp"
+#include "custom_nations.hpp"
 #include "economy_stats.hpp"
 #include "economy_production.hpp"
 #include "economy_viewer.hpp"
@@ -1263,6 +1264,9 @@ void set_map_mode(sys::state& state, mode mode) {
 		break;
 	case mode::nation_identity_select:
 		prov_color = select_national_identity_map_from(state);
+		break;
+	case mode::custom_release_select:
+		prov_color = nations::custom::draft_map_colors(state);
 		break;
 	case mode::terrain:
 		state.map_state.set_terrain_map_mode();
