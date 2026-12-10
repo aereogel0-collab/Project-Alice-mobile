@@ -482,9 +482,17 @@ void post(sys::state& state, message const& m) {
 	}
 }
 
+int32_t expiration_days(sys::state const& state, message const& m) {
+	auto const normal = int32_t(state.defines.alice_message_expiration_days);
+	// peace offers wait much longer (on a phone 15 days go by in seconds at high speed)
+	if(m.type == type::peace_offer || m.type == type::crisis_peace_offer)
+		return std::max(normal, 90);
+	return normal;
+}
+
 void update_pending(sys::state& state) {
 	for(auto& m : state.pending_messages) {
-		if(m.type != type::none && m.when + int32_t(state.defines.alice_message_expiration_days) <= state.current_date) {
+		if(m.type != type::none && m.when + expiration_days(state, m) <= state.current_date) {
 
 			decline(state, m);
 			m.type = type::none;

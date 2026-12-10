@@ -16,6 +16,8 @@ bool ai_will_accept(sys::state& state, message const& m);
 void decline(sys::state& state, message const& m);
 void accept(sys::state& state, message const& m);
 bool can_accept(sys::state& state, message const& m);
+// days a request waits for an answer before it is declined on its own
+int32_t expiration_days(sys::state const& state, message const& m);
 
 void post(sys::state& state, message const& m);
 void update_pending(sys::state& state);

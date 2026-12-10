@@ -2389,8 +2389,7 @@ inline static diplomacy_action_btn_logic* rightcolumnlogics[DiplomaticActionsRow
 	&diplomacy_action_add_to_sphere_button_s,
 	&diplomacy_action_remove_from_sphere_button_s,
 	&diplomacy_action_justify_war_button_s,
-	&diplomacy_action_state_transfer_button_s,
-	&diplomacy_action_embargo_s
+	&diplomacy_action_embargo_s // no state transfer button (vanilla)
 };
 
 class diplomacy_action_btn_left : public button_element_base {
