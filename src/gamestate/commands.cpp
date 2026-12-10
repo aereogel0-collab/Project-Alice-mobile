@@ -4627,8 +4627,8 @@ void execute_set_supply_priority_for_navies_in_battle(sys::state& state, dcon::n
 	military::set_supply_priority_for_navies_in_battle<actor::player>(state, source, data.setting);
 }
 
-// vanilla budget loans. The debt is held by the nation's own national bank (see economy.cpp): taking a loan
-// moves money into the treasury and adds it to the debt, repaying moves it back. Interest is charged daily.
+// vanilla budget loans: taking a loan borrows from the largest national banks with money to spare (the nation's own
+// bank covers the rest), repaying pays every creditor back the same share. Interest is charged daily (economy.cpp).
 void take_loan(sys::state& state, dcon::nation_id source, float amount) {
 	command_data p{ command_type::take_loan, state.local_player_id };
 	auto data = loan_data{ amount };
@@ -4647,8 +4647,10 @@ void execute_take_loan(sys::state& state, dcon::nation_id source, float amount) 
 	amount = std::min(amount, room);
 	if(!(amount > 0.0f))
 		return;
-	state.world.nation_set_local_loan(source, state.world.nation_get_local_loan(source) + amount);
+	auto const before = state.world.nation_get_local_loan(source);
+	state.world.nation_set_local_loan(source, before + amount);
 	state.world.nation_set_treasury(source, state.world.nation_get_treasury(source) + amount);
+	economy::settle_nation_loans(state, source, before); // borrowed from the largest banks with money to spare
 }
 void repay_loan(sys::state& state, dcon::nation_id source, float amount) {
 	command_data p{ command_type::repay_loan, state.local_player_id };
@@ -4665,8 +4667,10 @@ void execute_repay_loan(sys::state& state, dcon::nation_id source, float amount)
 	amount = std::min({ amount, state.world.nation_get_local_loan(source), state.world.nation_get_treasury(source) });
 	if(!(amount > 0.0f))
 		return;
-	state.world.nation_set_local_loan(source, state.world.nation_get_local_loan(source) - amount);
+	auto const before = state.world.nation_get_local_loan(source);
+	state.world.nation_set_local_loan(source, before - amount);
 	state.world.nation_set_treasury(source, state.world.nation_get_treasury(source) - amount);
+	economy::settle_nation_loans(state, source, before); // every creditor is paid back the same share
 }
 
 void toggle_unit_ai_control(sys::state& state, dcon::nation_id source, dcon::army_id a) {

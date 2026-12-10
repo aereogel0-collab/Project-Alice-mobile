@@ -28,6 +28,8 @@
 #include "economy_templates.hpp"
 #include "economy_templates_pure.hpp"
 #include "military_templates.hpp"
+#include "military.hpp"
+#include "economy_loans.hpp"
 #include "nations_templates.hpp"
 #include "national_budget.hpp"
 
@@ -151,11 +153,8 @@ void sanity_check([[maybe_unused]] sys::state& state) {
 }
 
 bool can_take_loans(sys::state& state, dcon::nation_id n) {
-	// vanilla-style debt: a player nation borrows automatically when spending exceeds
-	// the treasury (no opt-in toggle). AI stays debt-free: Alice's AI budget does not
-	// plan around loans.
-	if(!state.world.nation_get_is_player_controlled(n))
-		return false;
+	// vanilla-style debt: nations borrow automatically when they run out of money (no opt-in toggle).
+	// AI nations borrow for spending only while at war (see the budget in daily_update).
 
 	/*
 	A country cannot borrow if it is less than define:BANKRUPTCY_EXTERNAL_LOAN_YEARS since their last bankruptcy.
@@ -182,6 +181,27 @@ float max_loan(sys::state& state, dcon::nation_id n) {
 	auto mod = (state.world.nation_get_modifier_values(n, sys::national_mod_offsets::max_loan_modifier) + 1.0f);
 	auto total_tax_base = state.world.nation_get_total_rich_income(n) + state.world.nation_get_total_middle_income(n) + state.world.nation_get_total_poor_income(n);
 	return std::max(0.0f, (total_tax_base + state.world.nation_get_national_bank(n)) * mod);
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// loans between nations (economy_loans.hpp)
+// ---------------------------------------------------------------------------------------------------------------------
+
+float foreign_debt_of(sys::state& state, dcon::nation_id debtor) {
+	return loans::foreign_debt_of(state.world, debtor);
+}
+float loan_owed_to(sys::state& state, dcon::nation_id creditor, dcon::nation_id debtor) {
+	return loans::owed_to(state.world, creditor, debtor);
+}
+float loans_lent_out(sys::state& state, dcon::nation_id creditor) {
+	return loans::lent_out(state.world, creditor);
+}
+void settle_nation_loans(sys::state& state, dcon::nation_id debtor, float previous_debt) {
+	auto t = loans::compute_totals(state.world);
+	loans::settle(state.world, debtor, previous_debt, t, [&](dcon::nation_id a, dcon::nation_id b) { return military::are_at_war(state, a, b); });
+}
+void settle_loans_daily(sys::state& state, std::vector<float> const& previous_debt, std::vector<float> const& interest_paid) {
+	loans::settle_daily(state.world, previous_debt, interest_paid, [&](dcon::nation_id a, dcon::nation_id b) { return military::are_at_war(state, a, b); });
 }
 
 int32_t most_recent_price_record_index(sys::state& state, int offset_days) {
@@ -3840,36 +3860,34 @@ void daily_update(sys::state& state, bool presimulation, float presimulation_sta
 	
 	concurrency::combinable<std::vector<dcon::nation_id>> bankrupt_nations;
 	state.world.execute_serial_over_nation([&](auto nations) { spent_on_construction_buffer.set(nations, ve::fp_vector{ 0.0f }); });
+
+	// loans between nations: today's starting debts and the interest paid, so settle_loans_daily can pay the
+	// creditors and update who holds which part of each debt
+	std::vector<float> loan_before(state.world.nation_size(), 0.0f);
+	std::vector<float> loan_interest(state.world.nation_size(), 0.0f);
+	for(auto n : state.world.in_nation)
+		loan_before[n.id.index()] = std::max(0.0f, n.get_local_loan());
+
 	nations::parallel_for_each_existing_nation(state, [&](dcon::nation_id n) {
 
-		// handle loans
+		// handle loans: pay the daily interest, borrowing it if the treasury can't cover it (or is negative)
 		bool is_bankrupt = false;
 		{
 			auto current_money = state.world.nation_get_treasury(n);
-			if(state.world.nation_get_is_player_controlled(n)) {
-				auto max_loan_amount = max_loan(state, n);
-				auto current_loan = state.world.nation_get_local_loan(n);
-				auto current_interest = interest_payment(state, n);
-				auto required_additional_loan = 0.f;
-				auto current_bank_money = state.world.nation_get_national_bank(n);
-
-				if(current_money < current_interest) {
-					required_additional_loan = required_additional_loan - current_money;
-				}
-
-				if(current_money < current_interest && current_loan + required_additional_loan > max_loan_amount) {
-					is_bankrupt = true;
-				} else if(current_money > current_interest) {
-					// can pay interest without new loans
+			auto current_loan = state.world.nation_get_local_loan(n);
+			auto current_interest = current_loan > 0.0f ? interest_payment(state, n) : 0.0f;
+			if(current_money >= current_interest) {
+				if(current_interest > 0.0f) {
 					state.world.nation_set_treasury(n, current_money - current_interest);
-					state.world.nation_set_national_bank(n, current_bank_money + current_interest);
-				} else {
-					// we have to take additional loan to pay interest and we are able to do it
-					state.world.nation_set_local_loan(n, current_loan + required_additional_loan);
-					state.world.nation_set_treasury(n, 0);
+					loan_interest[n.index()] = current_interest;
 				}
 			} else {
-				if(current_money < 0) {
+				auto shortfall = current_interest - current_money;
+				if(can_take_loans(state, n) && current_loan + shortfall <= max_loan(state, n)) {
+					state.world.nation_set_local_loan(n, current_loan + shortfall);
+					state.world.nation_set_treasury(n, 0.0f);
+					loan_interest[n.index()] = current_interest;
+				} else {
 					is_bankrupt = true;
 				}
 			}
@@ -3894,7 +3912,11 @@ void daily_update(sys::state& state, bool presimulation, float presimulation_sta
 			// if loan is required, then take as much as you can
 
 			if(can_take_loans(state, n)) {
-				auto available_loan = std::max(0.f, max_loan(state, n) - current_loan);
+				// AI nations only borrow to pay for a war, and only up to half of what banks would lend them
+				auto limit = max_loan(state, n);
+				if(!state.world.nation_get_is_player_controlled(n))
+					limit = state.world.nation_get_is_at_war(n) ? 0.5f * limit : 0.0f;
+				auto available_loan = std::max(0.f, limit - current_loan);
 				additional_funding = std::min(required_additional_funding, available_loan);
 			}
 
@@ -3987,6 +4009,8 @@ void daily_update(sys::state& state, bool presimulation, float presimulation_sta
 			update_consumption_administration(state, n, 0.f);
 		}
 	}
+
+	settle_loans_daily(state, loan_before, loan_interest);
 
 	sanity_check(state);
 
@@ -6729,24 +6753,21 @@ void go_bankrupt(sys::state& state, dcon::nation_id n) {
 	/*
 	 If a nation cannot pay and the amount it owes is less than define:SMALL_DEBT_LIMIT, the nation it owes money to gets an on_debtor_default_small event (with the nation defaulting in the from slot). Otherwise, the event is pulled from on_debtor_default. The nation then goes bankrupt. It receives the bad_debter modifier for define:BANKRUPCY_EXTERNAL_LOAN_YEARS years (if it goes bankrupt again within this period, creditors receive an on_debtor_default_second event). It receives the in_bankrupcy modifier for define:BANKRUPCY_DURATION days. Its prestige is reduced by a factor of define:BANKRUPCY_FACTOR, and each of its pops has their militancy increase by 2.
 	*/
+	// vanilla: the nations that lent the money get the default events, and their banks lose what was owed
+	auto creditors = loans::default_on_loans(state.world, n);
+
 	auto existing_br = state.world.nation_get_bankrupt_until(n);
 	if(existing_br && state.current_date < existing_br) {
-		for(auto gn : state.great_nations) {
-			if(gn.nation && gn.nation != n) {
-				event::fire_fixed_event(state, state.national_definitions.on_debtor_default_second, trigger::to_generic(gn.nation), event::slot_type::nation, gn.nation, trigger::to_generic(n), event::slot_type::nation);
-			}
+		for(auto c : creditors) {
+			event::fire_fixed_event(state, state.national_definitions.on_debtor_default_second, trigger::to_generic(c), event::slot_type::nation, c, trigger::to_generic(n), event::slot_type::nation);
 		}
 	} else if(debt >= -state.defines.small_debt_limit) {
-		for(auto gn : state.great_nations) {
-			if(gn.nation && gn.nation != n) {
-				event::fire_fixed_event(state, state.national_definitions.on_debtor_default_small, trigger::to_generic(gn.nation), event::slot_type::nation, gn.nation, trigger::to_generic(n), event::slot_type::nation);
-			}
+		for(auto c : creditors) {
+			event::fire_fixed_event(state, state.national_definitions.on_debtor_default_small, trigger::to_generic(c), event::slot_type::nation, c, trigger::to_generic(n), event::slot_type::nation);
 		}
 	} else {
-		for(auto gn : state.great_nations) {
-			if(gn.nation && gn.nation != n) {
-				event::fire_fixed_event(state, state.national_definitions.on_debtor_default, trigger::to_generic(gn.nation), event::slot_type::nation, gn.nation, trigger::to_generic(n), event::slot_type::nation);
-			}
+		for(auto c : creditors) {
+			event::fire_fixed_event(state, state.national_definitions.on_debtor_default, trigger::to_generic(c), event::slot_type::nation, c, trigger::to_generic(n), event::slot_type::nation);
 		}
 	}
 

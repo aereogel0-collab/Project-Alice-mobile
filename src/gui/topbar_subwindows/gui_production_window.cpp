@@ -1384,6 +1384,9 @@ public:
 		} else if(name == "factory_count") {
 			auto temp = make_element_by_type<province_factory_count_text>(state, id);
 			memcpy(&factory_number_def, &(temp->base_data), sizeof(ui::element_data));
+			// the state name to the left (alice.gui state_location_name, x 175, up to 140 wide) can reach x 315:
+			// keep the count clear of long names like Yekaterinoslav
+			temp->base_data.position.x = int16_t(326);
 			return temp;
 		} else if(name == "build_new_factory") {
 			return make_element_by_type<production_build_new_factory>(state, id);

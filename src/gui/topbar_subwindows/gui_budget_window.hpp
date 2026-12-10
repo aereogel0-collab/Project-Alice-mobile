@@ -711,6 +711,18 @@ public:
 		return 0;
 	}
 
+	// a longer slider (the vanilla 220 px track, stretched), as on page 2 of the budget
+	void set_total_width(sys::state& state, int16_t total) noexcept {
+		if(!track || !right || total <= 2 * settings.buttons_size + 20)
+			return;
+		auto const track_w = int16_t(total - 2 * settings.buttons_size);
+		track->base_data.size.x = track_w;
+		settings.track_size = track_w;
+		right->base_data.position.x = int16_t(track_w + settings.buttons_size);
+		base_data.size.x = total;
+		update_raw_value(state, raw_value());
+	}
+
 	void on_drag_finish(sys::state& state) noexcept override {
 		commit_changes(state);
 	}
@@ -1628,16 +1640,7 @@ public:
 
 class debt_piechart : public piechart<dcon::nation_id> {
 public:
-	void on_update(sys::state& state) noexcept override {
-		distribution.clear();
-		auto t = state.world.nation_get_local_loan(state.local_player_nation);
-
-		if(t > 0.0f) {
-			float share = 10.0f;
-			distribution.emplace_back(state.local_player_nation, share);
-		}
-		update_chart(state);
-	}
+	void on_update(sys::state& state) noexcept override;
 };
 
 struct debt_item_data {
@@ -1694,19 +1697,58 @@ protected:
 public:
 	void on_update(sys::state& state) noexcept override {
 		row_contents.clear();
+		auto const me = state.local_player_nation;
 
 		if(!debt_tab_given) {
-			// the debt is held by the nation's own national bank
-			auto t = state.world.nation_get_local_loan(state.local_player_nation);
-			if(t > 0.0f)
-				row_contents.push_back(debt_item_data{ state.local_player_nation, t });
+			// who we owe: foreign banks, then our own national bank for the rest
+			for(auto rel : state.world.nation_get_unilateral_relationship_as_source(me)) {
+				auto amount = rel.get_owns_debt_of();
+				if(amount > 0.0f && rel.get_target() != me)
+					row_contents.push_back(debt_item_data{ rel.get_target().id, amount });
+			}
+			auto own = economy::loan_owed_to(state, me, me);
+			if(own > 0.0f)
+				row_contents.push_back(debt_item_data{ me, own });
+		} else {
+			// who owes us: loans our national bank gave to other countries
+			for(auto rel : state.world.nation_get_unilateral_relationship_as_target(me)) {
+				auto amount = rel.get_owns_debt_of();
+				if(amount > 0.0f && rel.get_source() != me)
+					row_contents.push_back(debt_item_data{ rel.get_source().id, amount });
+			}
 		}
-		// loans given: in this economy nations only borrow from their own national bank,
-		// so no other country can owe money to us
+		std::sort(row_contents.begin(), row_contents.end(), [](debt_item_data const& a, debt_item_data const& b) {
+			if(a.amount != b.amount)
+				return a.amount > b.amount;
+			return a.n.index() < b.n.index();
+		});
 
 		update(state);
 	}
 };
+
+// who holds our debt (or, on the given tab, who owes us), as vanilla's debt chart
+inline void debt_piechart::on_update(sys::state& state) noexcept {
+	distribution.clear();
+	auto const me = state.local_player_nation;
+	if(!debt_tab_given) {
+		for(auto rel : state.world.nation_get_unilateral_relationship_as_source(me)) {
+			auto amount = rel.get_owns_debt_of();
+			if(amount > 0.0f && rel.get_target() != me)
+				distribution.emplace_back(rel.get_target().id, amount);
+		}
+		auto own = economy::loan_owed_to(state, me, me);
+		if(own > 0.0f)
+			distribution.emplace_back(me, own);
+	} else {
+		for(auto rel : state.world.nation_get_unilateral_relationship_as_target(me)) {
+			auto amount = rel.get_owns_debt_of();
+			if(amount > 0.0f && rel.get_source() != me)
+				distribution.emplace_back(rel.get_source().id, amount);
+		}
+	}
+	update_chart(state);
+}
 
 template<bool Given>
 class debt_tab_button : public checkbox_button {
@@ -1718,14 +1760,6 @@ public:
 		debt_tab_given = Given;
 		if(parent)
 			parent->impl_on_update(state);
-	}
-	tooltip_behavior has_tooltip(sys::state& state) noexcept override {
-		return Given ? tooltip_behavior::tooltip : tooltip_behavior::no_tooltip;
-	}
-	void update_tooltip(sys::state& state, int32_t x, int32_t y, text::columnar_layout& contents) noexcept override {
-		auto box = text::open_layout_box(contents, 0);
-		text::add_to_layout_box(state, contents, box, text::produce_simple_string(state, "vanilla_loans_given_note"));
-		text::close_layout_box(contents, box);
 	}
 };
 
@@ -1888,6 +1922,16 @@ struct budget_page_toggle {
 class budget_page_button : public button_element_base {
 public:
 	bool to_page2 = true;
+	std::string_view label_key; // its own label: the vanilla button it copies would bring back "Take loan"
+	void set_label(sys::state& state, std::string_view key) {
+		label_key = key;
+		set_button_text(state, text::produce_simple_string(state, key));
+	}
+	void on_reset_text(sys::state& state) noexcept override {
+		button_element_base::on_reset_text(state);
+		if(!label_key.empty())
+			set_button_text(state, text::produce_simple_string(state, label_key));
+	}
 	void button_action(sys::state& state) noexcept override {
 		Cyto::Any payload = budget_page_toggle{ to_page2 };
 		if(parent)
@@ -2000,7 +2044,7 @@ public:
 			auto more = make_element_by_type<budget_page_button>(state, take_loan_def);
 			more->base_data.position = page_button_pos;
 			more->to_page2 = true;
-			more->set_button_text(state, text::produce_simple_string(state, "vanilla_budget_more_options"));
+			more->set_label(state, "vanilla_budget_more_options");
 			add_child_to_front(std::move(more));
 		}
 
@@ -2016,102 +2060,176 @@ public:
 			pg->add_child_to_front(std::move(blocker));
 		}
 
-		// the expenses panel of bg_budget: texture x 490..988, y 0..458 (below that starts the tariffs
-		// panel's border); vanilla shows it at window (508, 9)
-		constexpr int16_t panel_w = 498;
-		constexpr int16_t panel_h = 458;
-		int16_t const px = int16_t((base_data.size.x - panel_w) / 2);
-		constexpr int16_t py = 9;
-		if(bg_budget_def) {
-			auto art = std::make_unique<budget_art_piece>();
-			art->gfx = state.ui_defs.gui[bg_budget_def].data.image.gfx_object;
-			art->src_x = 490.0f;
-			art->src_y = 0.0f;
-			art->src_w = float(panel_w);
-			art->src_h = float(panel_h);
-			art->base_data.position = xy_pair{ px, py };
-			art->base_data.size = xy_pair{ panel_w, panel_h };
-			pg->add_child_to_front(std::move(art));
+		// Page 2 fills the window with the vanilla expenses panel (bg_budget texture x 490..988), cut into pieces: the
+		// frame, icons, value tags and totals keep their size, the plain middle stretches sideways, and the extra
+		// height goes into the paper between the sections (filled with the panel's own plain paper).
+		// All source coordinates below are panel-local: texture x minus 490.
+		constexpr float tex_x = 490.0f;
+		constexpr float col_l = 6.0f, col_m = 150.0f, col_r = 325.0f, col_end = 496.0f; // left | stretched | right
+		constexpr float inner_l = 10.0f, inner_r = 490.0f;                              // inside the frame edges
+		constexpr float paper_x0 = 30.0f, paper_y0 = 424.0f, paper_x1 = 320.0f, paper_y1 = 443.0f; // flat paper patch
+		struct band {
+			float y0, y1;
+			int32_t kind; // 0 = kept, 1 = gap between sections, 2 = bottom row
+		};
+		constexpr band bands[] = { { 0, 147, 0 }, { 147, 150, 1 }, { 150, 203, 0 }, { 203, 206, 1 }, { 206, 258, 0 }, { 258, 261, 1 },
+			{ 261, 339, 0 }, { 339, 342, 1 }, { 342, 422, 0 }, { 422, 424, 2 }, { 424, 452, 0 } };
+		constexpr float src_h = 452.0f;
+		float const dst_x = 24.0f;
+		float const dst_w = float(base_data.size.x) - 44.0f;
+		constexpr float dst_y = 9.0f;
+		constexpr float dst_h = 616.0f;
+		constexpr float bottom_extra = 30.0f;
+		float const gap_extra = std::max(0.0f, (dst_h - src_h - bottom_extra) / 4.0f);
+		float const mid_w = dst_w - (col_m - col_l) - (col_end - col_r);
+
+		auto band_h = [&](band const& b) {
+			return (b.y1 - b.y0) + (b.kind == 1 ? gap_extra : (b.kind == 2 ? bottom_extra : 0.0f));
+		};
+		auto map_x = [&](float sx) {
+			if(sx < col_m)
+				return dst_x + (sx - col_l);
+			if(sx < col_r)
+				return dst_x + (col_m - col_l) + (sx - col_m) * mid_w / (col_r - col_m);
+			return dst_x + (col_m - col_l) + mid_w + (sx - col_r);
+		};
+		auto map_y = [&](float sy) {
+			float y = dst_y;
+			for(auto const& b : bands) {
+				if(sy < b.y1)
+					return y + (sy - b.y0) * band_h(b) / (b.y1 - b.y0);
+				y += band_h(b);
+			}
+			return y;
+		};
+
+		dcon::gfx_object_id const art_gfx = bg_budget_def ? state.ui_defs.gui[bg_budget_def].data.image.gfx_object : dcon::gfx_object_id{};
+		auto art = [&](float sx0, float sy0, float sx1, float sy1, float dx0, float dy0, float dx1, float dy1) {
+			auto x0 = int16_t(std::lround(dx0)), y0 = int16_t(std::lround(dy0));
+			auto x1 = int16_t(std::lround(dx1)), y1 = int16_t(std::lround(dy1));
+			if(!art_gfx || x1 <= x0 || y1 <= y0)
+				return;
+			auto piece = std::make_unique<budget_art_piece>();
+			piece->gfx = art_gfx;
+			piece->src_x = tex_x + sx0;
+			piece->src_y = sy0;
+			piece->src_w = sx1 - sx0;
+			piece->src_h = sy1 - sy0;
+			piece->base_data.position = xy_pair{ x0, y0 };
+			piece->base_data.size = xy_pair{ int16_t(x1 - x0), int16_t(y1 - y0) };
+			pg->add_child_to_front(std::move(piece));
+		};
+		for(auto const& b : bands) {
+			float const y0 = map_y(b.y0);
+			float const y1 = y0 + band_h(b);
+			if(b.kind == 0) {
+				art(col_l, b.y0, col_m, b.y1, map_x(col_l), y0, map_x(col_m), y1);
+				art(col_m, b.y0, col_r, b.y1, map_x(col_m), y0, map_x(col_r), y1);
+				art(col_r, b.y0, col_end, b.y1, map_x(col_r), y0, dst_x + dst_w, y1);
+			} else {
+				// frame edges stretched down, the inside tiled with flat paper
+				art(col_l, b.y0, inner_l, b.y1, map_x(col_l), y0, map_x(inner_l), y1);
+				art(inner_r, b.y0, col_end, b.y1, map_x(inner_r), y0, dst_x + dst_w, y1);
+				for(float x = map_x(inner_l); x < map_x(inner_r); x += (paper_x1 - paper_x0)) {
+					float const w = std::min(paper_x1 - paper_x0, map_x(inner_r) - x);
+					art(paper_x0, paper_y0, paper_x0 + w, paper_y1, x, y0, x + w, y1);
+				}
+			}
 		}
 
-		auto place = [&](std::unique_ptr<element_base> e, int16_t x, int16_t y) {
+		auto place = [&](std::unique_ptr<element_base> e, float x, float y) {
 			if(!e)
 				return;
-			e->base_data.position = xy_pair{ int16_t(px + x), int16_t(py + y) };
+			e->base_data.position = xy_pair{ int16_t(std::lround(x)), int16_t(std::lround(y)) };
 			pg->add_child_to_front(std::move(e));
 		};
-		auto text_at = [&](dcon::gui_def_id d, std::string_view key, int16_t x, int16_t y) {
+		auto text_at = [&](dcon::gui_def_id d, std::string_view key, float x, float y) {
 			if(!d)
 				return;
 			auto t = make_element_by_type<simple_text_element_base>(state, d);
 			t->set_text(state, text::produce_simple_string(state, key));
 			place(std::move(t), x, y);
 		};
-		auto icon_at = [&](dcon::gui_def_id d, int16_t x, int16_t y) {
+		auto icon_at = [&](dcon::gui_def_id d, float x, float y) {
 			if(d)
 				place(make_element_by_type<image_element_base>(state, d), x, y);
 		};
 
-		// title bar and the summary row, where vanilla shows "daily expenses" and industrial subsidies
-		text_at(daily_expenses_def, "vanilla_budget_page2_title", 102, 15);
-		icon_at(gold_icon_def, 25, 37);
-		text_at(ind_sub_desc_def, "vanilla_budget_page2_spending", 64, 43);
+		// title bar (centred, like vanilla's "daily expenses") and the summary row
+		if(daily_expenses_def) {
+			auto t = make_element_by_type<simple_text_element_base>(state, daily_expenses_def);
+			t->set_text(state, text::produce_simple_string(state, "vanilla_budget_page2_title"));
+			auto const w = float(t->base_data.size.x);
+			place(std::move(t), dst_x + (dst_w - w) / 2.0f, map_y(15));
+		}
+		icon_at(gold_icon_def, map_x(25), map_y(37));
+		text_at(ind_sub_desc_def, "vanilla_budget_page2_spending", map_x(64), map_y(43));
 		if(ind_sub_val_def)
-			place(make_element_by_type<budget_page2_total_text<false>>(state, ind_sub_val_def), 402, 45);
-		if(total_exp_def) // the big tag at the bottom: what this page adds to (or takes from) the treasury each day
-			place(make_element_by_type<budget_page2_total_text<true>>(state, total_exp_def), 245, 428);
+			place(make_element_by_type<budget_page2_total_text<false>>(state, ind_sub_val_def), map_x(402), map_y(45));
+		if(total_exp_def) { // the big tag at the bottom: what this page adds to (or takes from) the treasury each day
+			auto t = make_element_by_type<budget_page2_total_text<true>>(state, total_exp_def);
+			auto const w = float(t->base_data.size.x);
+			place(std::move(t), map_x(245 + w) - w, map_y(428)); // keeps its right edge inside the tag
+		}
 
-		// the five sections: strip tops in the artwork (texture y), tall or short like vanilla's
+		// the five sections: strip tops in the artwork, tall or short like vanilla's
 		struct section {
-			int16_t strip;
+			float strip;
 			bool tall;
 		};
 		constexpr section sections[5] = { { 70, true }, { 151, false }, { 207, false }, { 262, true }, { 343, true } };
+		float const slider_x = map_x(147);
+		auto const slider_w = int16_t(std::lround(map_x(402) - 24.0f - slider_x)); // up to the value tag
+		auto wide = [&](auto ptr) -> std::unique_ptr<element_base> {
+			ptr->set_total_width(state, slider_w);
+			return ptr;
+		};
 		int32_t next = 0;
 		auto add_row = [&](dcon::gui_def_id icon, std::string_view label_key, dcon::gui_def_id label_def_fallback, std::unique_ptr<element_base> slider, std::unique_ptr<element_base> value) {
 			if(next >= 5)
 				return;
 			auto const& sec = sections[next++];
-			int16_t const inner = sec.tall ? 36 : 24; // slider and value line, as in vanilla
-			icon_at(icon, 25, int16_t(sec.strip - 7));
+			float const strip_y = map_y(sec.strip);
+			float const inner = sec.tall ? 36.0f : 24.0f; // slider and value line, as in vanilla
+			icon_at(icon, map_x(25), strip_y - 7.0f);
 			if(section_desc_def)
-				text_at(section_desc_def, label_key, 64, int16_t(sec.strip + 1));
+				text_at(section_desc_def, label_key, map_x(64), strip_y + 1.0f);
 			else if(label_def_fallback)
-				text_at(label_def_fallback, label_key, 64, int16_t(sec.strip + 1));
-			if(slider)
-				place(std::move(slider), 147, int16_t(sec.strip + inner));
-			if(value)
-				place(std::move(value), 407, int16_t(sec.strip + inner));
+				text_at(label_def_fallback, label_key, map_x(64), strip_y + 1.0f);
+			place(std::move(slider), slider_x, strip_y + inner);
+			place(std::move(value), map_x(407), strip_y + inner);
 		};
 		auto value_def = [&](std::string_view alice_def) { return exp_val_def ? exp_val_def : def_of(alice_def); };
 
 		if(def_of("alice_domestic_investment_slider")) {
 			add_row(construction_icon_def, "vanilla_budget_domestic_investment", def_of("alice_domestic_investment_label"),
-				make_element_by_type<domestic_investment_slider>(state, def_of("alice_domestic_investment_slider")),
+				wide(make_element_by_type<domestic_investment_slider>(state, def_of("alice_domestic_investment_slider"))),
 				make_element_by_type<domestic_investment_estimated_text>(state, value_def("alice_domestic_investment_value")));
 		}
 		if(def_of("alice_overseas_maintenance_slider")) {
 			add_row(admin_icon_def, "BUDGET_OVERSEAS", def_of("alice_overseas_maintenance_label"),
-				make_element_by_type<overseas_maintenance_slider>(state, def_of("alice_overseas_maintenance_slider")),
+				wide(make_element_by_type<overseas_maintenance_slider>(state, def_of("alice_overseas_maintenance_slider"))),
 				make_element_by_type<overseas_maintenance_estimated_text>(state, value_def("alice_overseas_maintenance_value")));
 		}
 		if(def_of("alice_tariffs_export_slider")) {
 			add_row(ind_sup_icon_def, "BUDGET_INDUSTRIAL_SUBSIDIES", def_of("alice_subsidies_label"),
-				make_element_by_type<budget_extra_slider<budget_slider_target::subsidies>>(state, def_of("alice_subsidies_slider")),
+				wide(make_element_by_type<budget_extra_slider<budget_slider_target::subsidies>>(state, def_of("alice_subsidies_slider"))),
 				make_element_by_type<budget_extra_value_text<budget_slider_target::subsidies>>(state, value_def("alice_subsidies_value")));
 			add_row(nat_stock_icon_def, "BUDGET_NATIONAL_STOCKPILE", def_of("alice_stockpile_spending_label"),
-				make_element_by_type<budget_extra_slider<budget_slider_target::stockpile_filling>>(state, def_of("alice_stockpile_spending_slider")),
+				wide(make_element_by_type<budget_extra_slider<budget_slider_target::stockpile_filling>>(state, def_of("alice_stockpile_spending_slider"))),
 				make_element_by_type<budget_extra_value_text<budget_slider_target::stockpile_filling>>(state, value_def("alice_stockpile_spending_value")));
 			add_row(tariff_icon_def, "alice_budget_tariffs_export", def_of("alice_tariffs_export_label"),
-				make_element_by_type<budget_extra_slider<budget_slider_target::tariffs_export>>(state, def_of("alice_tariffs_export_slider")),
+				wide(make_element_by_type<budget_extra_slider<budget_slider_target::tariffs_export>>(state, def_of("alice_tariffs_export_slider"))),
 				make_element_by_type<budget_extra_value_text<budget_slider_target::tariffs_export>>(state, value_def("alice_tariffs_export_value")));
 		}
 
-		if(take_loan_def) { // centred under the panel
+		if(take_loan_def) { // in the panel's bottom row, left of the total tag
 			auto back = make_element_by_type<budget_page_button>(state, take_loan_def);
-			back->base_data.position = xy_pair{ int16_t((base_data.size.x - back->base_data.size.x) / 2), int16_t(py + panel_h + 18) };
+			float const row_y = map_y(422);
+			float const row_h = (424.0f - 422.0f) + bottom_extra;
+			back->base_data.position = xy_pair{ int16_t(std::lround(map_x(30))), int16_t(std::lround(row_y + (row_h - float(back->base_data.size.y)) / 2.0f + 1.0f)) };
 			back->to_page2 = false;
-			back->set_button_text(state, text::produce_simple_string(state, "vanilla_budget_back"));
+			back->set_label(state, "vanilla_budget_back");
 			pg->add_child_to_front(std::move(back));
 		}
 

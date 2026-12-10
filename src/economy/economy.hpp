@@ -192,6 +192,15 @@ bool can_take_loans(sys::state& state, dcon::nation_id n);
 float interest_payment(sys::state& state, dcon::nation_id n);
 float max_loan(sys::state& state, dcon::nation_id n);
 
+// Loans between nations (vanilla-style). A nation's whole debt stays in nation.local_loan; the parts held by
+// foreign national banks are recorded in unilateral_relationship(target = creditor, source = debtor).owns_debt_of.
+// Whatever local_loan has beyond those records is owed to the nation's own national bank.
+float foreign_debt_of(sys::state& state, dcon::nation_id debtor);
+float loan_owed_to(sys::state& state, dcon::nation_id creditor, dcon::nation_id debtor);
+float loans_lent_out(sys::state& state, dcon::nation_id creditor);
+// brings one nation's loan records in line after its debt changed from previous_debt to its current local_loan
+void settle_nation_loans(sys::state& state, dcon::nation_id debtor, float previous_debt);
+
 // Returns the closest available market states from the location as the nation as a sorted vector
 void get_closest_available_market_states(sys::state& state, std::vector<dcon::state_instance_id>& out_buffer, dcon::nation_id nation_as, dcon::province_id location_from);
 // Returns the closest available market states from the location as the nation as a sorted dcon vector
