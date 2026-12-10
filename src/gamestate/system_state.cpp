@@ -1765,6 +1765,19 @@ void state::load_user_settings() {
 		//user_settings.use_classic_fonts = false;
 	}
 
+	// vanilla build: switch to Victoria 2's own fonts once on existing installs too (the marker file
+	// remembers it was done, so turning "classic fonts" off in the options afterwards sticks).
+	// Only for languages in Latin script: the bitmap fonts have no other glyphs.
+	if(!simple_fs::open_file(settings_location, NATIVE("vanilla_classic_fonts.dat"))) {
+		std::string_view const loc{ user_settings.locale };
+		bool const latin = !(loc.starts_with("ar") || loc.starts_with("zh") || loc.starts_with("ko") || loc.starts_with("ru")
+			|| loc.starts_with("ja") || loc.starts_with("uk") || loc.starts_with("he") || loc.starts_with("th"));
+		if(latin)
+			user_settings.use_classic_fonts = true;
+		char const done = 1;
+		simple_fs::write_file(settings_location, NATIVE("vanilla_classic_fonts.dat"), &done, 1);
+	}
+
 	// find most recent autosave
 
 	auto saves = simple_fs::get_or_create_save_game_directory(mod_save_dir);

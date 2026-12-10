@@ -1202,3 +1202,8 @@ vanilla_budget_subsidies;Subsidios industriales
 vanilla_budget_more_options;Más opciones
 vanilla_budget_back;Volver
 vanilla_budget_page2_title;Otros ajustes del presupuesto
+vanilla_budget_domestic_investment;Inversión nacional
+vanilla_budget_page2_spending;Gasto diario
+alice_budget_tariffs_export;Aranceles de exportación
+vanilla_loan_can_borrow;Aún puede pedir prestado:
+vanilla_loans_given_note;Los países solo piden prestado a su propio banco nacional, así que ningún otro país puede deberte dinero.

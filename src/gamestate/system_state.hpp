@@ -56,7 +56,7 @@ struct user_settings_s {
 	autosave_frequency autosaves = autosave_frequency::yearly;
 	bool bind_tooltip_mouse = true;
 	bool unit_disband_confirmation = false;
-	bool use_classic_fonts = false;
+	bool use_classic_fonts = true; // vanilla build: Victoria 2's own bitmap fonts by default
 	bool left_mouse_click_hold_and_release = false;
 	bool outliner_views[14] = {true, true, true, true, true, true, true, true, true, true, true, true, true, true};
 	uint8_t self_message_settings[int32_t(sys::message_setting_type::count)] = {

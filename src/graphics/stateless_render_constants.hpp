@@ -40,5 +40,6 @@ inline constexpr GLuint stripchart = 23;
 inline constexpr GLuint triangle_strip = 24;
 inline constexpr GLuint border_repeat = 25;
 inline constexpr GLuint corner_repeat = 26;
+inline constexpr GLuint subsprite_ca = 27; // like subsprite_c, but keeps the texture's alpha
 } // namespace parameters
 }

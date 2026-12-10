@@ -1087,9 +1087,12 @@ bool has_factory(sys::state const& state, dcon::state_instance_id s, dcon::facto
 }
 
 float effective_tariff_import_rate(sys::state const& state, dcon::nation_id n, dcon::market_id m) {
+	auto const tariff = float(state.world.nation_get_tariffs_import(n)) / 100.0f;
+	// vanilla: a negative tariff is a subsidy on imports, paid in full by the government
+	if(tariff < 0.0f)
+		return std::max(tariff, -1.0f);
 	auto tariff_efficiency = std::max(0.0f, nations::tariff_efficiency(state, n, m));
-	auto r = tariff_efficiency * float(state.world.nation_get_tariffs_import(n)) / 100.0f;
-	return std::max(r, 0.0f);
+	return std::max(tariff_efficiency * tariff, 0.0f);
 }
 float effective_tariff_export_rate(sys::state const& state, dcon::nation_id n, dcon::market_id m) {
 	auto tariff_efficiency = std::max(0.0f, nations::tariff_efficiency(state, n, m));

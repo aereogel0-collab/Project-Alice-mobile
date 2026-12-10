@@ -371,6 +371,8 @@ struct scissor_box {
 };
 
 void render_subrect(sys::state const& state, float target_x, float target_y, float target_width, float target_height, float source_x, float source_y, float source_width, float source_height, GLuint texture_handle);
+// draws part of a texture (source given as fractions of the texture), keeping its transparency
+void render_subrect_alpha(sys::state const& state, float target_x, float target_y, float target_width, float target_height, float source_x, float source_y, float source_width, float source_height, GLuint texture_handle);
 
 
 } // namespace ogl

@@ -633,12 +633,13 @@ public:
 					100.0f * state.world.nation_get_modifier_values(state.local_player_nation, sys::national_mod_offsets::max_tariff));
 			max_tariff = std::max(min_tariff, max_tariff);
 
+			// vanilla: the import tariff slider runs from -100% (import subsidies) to +100%, 0 in the middle
 			mutable_scrollbar_settings new_settings;
-			new_settings.lower_value = 0;
+			new_settings.lower_value = -100;
 			new_settings.upper_value = 100;
 			new_settings.using_limits = true;
-			new_settings.lower_limit = std::clamp(min_tariff, 0, 100);
-			new_settings.upper_limit = std::clamp(max_tariff, 0, 100);
+			new_settings.lower_limit = std::clamp(min_tariff, -100, 100);
+			new_settings.upper_limit = std::clamp(max_tariff, -100, 100);
 			change_settings(state, new_settings);
 		} break;
 		case budget_slider_target::tariffs_export: {
@@ -1274,13 +1275,39 @@ public:
 	}
 };
 
+// vanilla loans: how much the dialog's slider (0-100%) can move at most
+template<bool Take>
+inline float loan_dialog_limit(sys::state& state) {
+	auto const n = state.local_player_nation;
+	if constexpr(Take) {
+		if(!economy::can_take_loans(state, n))
+			return 0.0f;
+		return std::max(0.0f, economy::max_loan(state, n) - state.world.nation_get_local_loan(n));
+	} else {
+		return std::max(0.0f, std::min(state.world.nation_get_local_loan(n), state.world.nation_get_treasury(n)));
+	}
+}
+
 class budget_take_loan_button : public button_element_base {
 public:
+	void on_update(sys::state& state) noexcept override {
+		disabled = !(loan_dialog_limit<true>(state) > 0.0f);
+	}
 	void button_action(sys::state& state) noexcept override {
 		if(parent) {
 			Cyto::Any payload = element_selection_wrapper<bool>{bool{true}};
 			parent->impl_get(state, payload);
 		}
+	}
+	tooltip_behavior has_tooltip(sys::state& state) noexcept override {
+		return tooltip_behavior::variable_tooltip;
+	}
+	void update_tooltip(sys::state& state, int32_t x, int32_t y, text::columnar_layout& contents) noexcept override {
+		auto box = text::open_layout_box(contents, 0);
+		text::add_to_layout_box(state, contents, box, text::produce_simple_string(state, "vanilla_loan_can_borrow"));
+		text::add_space_to_layout_box(state, contents, box);
+		text::add_to_layout_box(state, contents, box, text::format_money(loan_dialog_limit<true>(state)));
+		text::close_layout_box(contents, box);
 	}
 };
 
@@ -1289,6 +1316,9 @@ public:
 
 class budget_repay_loan_button : public button_element_base {
 public:
+	void on_update(sys::state& state) noexcept override {
+		disabled = !(loan_dialog_limit<false>(state) > 0.0f);
+	}
 	void button_action(sys::state& state) noexcept override {
 		if(parent) {
 			Cyto::Any payload = element_selection_wrapper<bool>{bool{false}};
@@ -1297,49 +1327,86 @@ public:
 	}
 };
 
-class budget_take_loan_window : public window_element_base {
+template<bool Take>
+class loan_window_base;
+
+// the loan dialog's slider: 0-100% of what can be borrowed (or repaid) right now
+template<bool Take>
+class loan_money_slider : public scrollbar {
 public:
-	std::unique_ptr<element_base> make_child(sys::state& state, std::string_view name, dcon::gui_def_id id) noexcept override {
-		if(name == "bg") {
-			return make_element_by_type<image_element_base>(state, id);
-		} else if(name == "take_loan_label") {
-			return make_element_by_type<simple_text_element_base>(state, id);
-		} else if(name == "ok") {
-			return make_element_by_type<button_element_base>(state, id);
-		} else if(name == "cancel") {
-			return make_element_by_type<generic_close_button>(state, id);
-		} else if(name == "money_value") {
-			return make_element_by_type<simple_text_element_base>(state, id);
-		} /*else if(name == "money_slider") {
-			return nullptr;
-		}*/
-		else {
-			return nullptr;
-		}
+	void on_value_change(sys::state& state, int32_t v) noexcept override {
+		if(parent)
+			parent->impl_on_update(state);
 	}
 };
 
-class budget_repay_loan_window : public window_element_base {
+template<bool Take>
+class loan_window_base : public window_element_base {
 public:
-	std::unique_ptr<element_base> make_child(sys::state& state, std::string_view name, dcon::gui_def_id id) noexcept override {
-		if(name == "bg") {
-			return make_element_by_type<image_element_base>(state, id);
-		} else if(name == "repay_loan_label") {
-			return make_element_by_type<simple_text_element_base>(state, id);
-		} else if(name == "ok") {
-			return make_element_by_type<button_element_base>(state, id);
-		} else if(name == "cancel") {
-			return make_element_by_type<generic_close_button>(state, id);
-		} else if(name == "money_value") {
-			return make_element_by_type<simple_text_element_base>(state, id);
-		} /*else if(name == "money_slider") {
-			return nullptr;
-		}*/
-		else {
-			return nullptr;
-		}
+	scrollbar* slider = nullptr;
+
+	float chosen_amount(sys::state& state) noexcept {
+		if(!slider)
+			return 0.0f;
+		return loan_dialog_limit<Take>(state) * float(std::clamp(slider->raw_value(), 0, 100)) / 100.0f;
+	}
+	std::unique_ptr<element_base> make_child(sys::state& state, std::string_view name, dcon::gui_def_id id) noexcept override;
+};
+
+template<bool Take>
+class loan_money_text : public simple_text_element_base {
+public:
+	void on_update(sys::state& state) noexcept override {
+		auto w = static_cast<loan_window_base<Take>*>(parent);
+		set_text(state, text::format_money(w ? w->chosen_amount(state) : 0.0f));
 	}
 };
+
+template<bool Take>
+class loan_ok_button : public button_element_base {
+public:
+	void on_update(sys::state& state) noexcept override {
+		auto w = static_cast<loan_window_base<Take>*>(parent);
+		disabled = !(w && w->chosen_amount(state) > 0.0f);
+	}
+	void button_action(sys::state& state) noexcept override {
+		auto w = static_cast<loan_window_base<Take>*>(parent);
+		if(!w)
+			return;
+		auto const amount = w->chosen_amount(state);
+		if(amount > 0.0f) {
+			if constexpr(Take)
+				command::take_loan(state, state.local_player_nation, amount);
+			else
+				command::repay_loan(state, state.local_player_nation, amount);
+		}
+		w->set_visible(state, false);
+	}
+};
+
+template<bool Take>
+std::unique_ptr<element_base> loan_window_base<Take>::make_child(sys::state& state, std::string_view name, dcon::gui_def_id id) noexcept {
+	if(name == "bg") {
+		return make_element_by_type<opaque_element_base>(state, id);
+	} else if(name == "take_loan_label" || name == "repay_loan_label") {
+		return make_element_by_type<simple_text_element_base>(state, id);
+	} else if(name == "ok") {
+		return make_element_by_type<loan_ok_button<Take>>(state, id);
+	} else if(name == "cancel") {
+		return make_element_by_type<generic_close_button>(state, id);
+	} else if(name == "money_value") {
+		return make_element_by_type<loan_money_text<Take>>(state, id);
+	} else if(name == "money_slider") {
+		auto ptr = make_element_by_type<loan_money_slider<Take>>(state, id);
+		slider = ptr.get();
+		return ptr;
+	} else {
+		return nullptr;
+	}
+}
+
+class budget_take_loan_window : public loan_window_base<true> { };
+class budget_repay_loan_window : public loan_window_base<false> { };
 
 class tax_list_pop_type_icon : public opaque_element_base {
 public:
@@ -1615,6 +1682,9 @@ public:
 	}
 };
 
+// which tab of the vanilla debt panel is open: loans taken, or loans given
+inline bool debt_tab_given = false;
+
 class debt_listbox : public listbox_element_base<debt_item, debt_item_data> {
 protected:
 	std::string_view get_row_element_name() override {
@@ -1625,13 +1695,37 @@ public:
 	void on_update(sys::state& state) noexcept override {
 		row_contents.clear();
 
-		auto t = state.world.nation_get_local_loan(state.local_player_nation);
-
-		if(t > 0.0f) {
-			row_contents.push_back(debt_item_data{ state.local_player_nation, t });
+		if(!debt_tab_given) {
+			// the debt is held by the nation's own national bank
+			auto t = state.world.nation_get_local_loan(state.local_player_nation);
+			if(t > 0.0f)
+				row_contents.push_back(debt_item_data{ state.local_player_nation, t });
 		}
+		// loans given: in this economy nations only borrow from their own national bank,
+		// so no other country can owe money to us
 
 		update(state);
+	}
+};
+
+template<bool Given>
+class debt_tab_button : public checkbox_button {
+public:
+	bool is_active(sys::state& state) noexcept override {
+		return debt_tab_given == Given;
+	}
+	void button_action(sys::state& state) noexcept override {
+		debt_tab_given = Given;
+		if(parent)
+			parent->impl_on_update(state);
+	}
+	tooltip_behavior has_tooltip(sys::state& state) noexcept override {
+		return Given ? tooltip_behavior::tooltip : tooltip_behavior::no_tooltip;
+	}
+	void update_tooltip(sys::state& state, int32_t x, int32_t y, text::columnar_layout& contents) noexcept override {
+		auto box = text::open_layout_box(contents, 0);
+		text::add_to_layout_box(state, contents, box, text::produce_simple_string(state, "vanilla_loans_given_note"));
+		text::close_layout_box(contents, box);
 	}
 };
 
@@ -1808,6 +1902,49 @@ public:
 	}
 	void render(sys::state& state, int32_t x, int32_t y) noexcept override { }
 };
+// draws one piece of a vanilla graphic (source rectangle in texture pixels), transparency included
+class budget_art_piece : public element_base {
+public:
+	dcon::gfx_object_id gfx{};
+	float src_x = 0.0f;
+	float src_y = 0.0f;
+	float src_w = 0.0f;
+	float src_h = 0.0f;
+	void render(sys::state& state, int32_t x, int32_t y) noexcept override {
+		if(!gfx)
+			return;
+		auto& gfx_def = state.ui_defs.gfx[gfx];
+		if(!gfx_def.primary_texture_handle)
+			return;
+		auto handle = ogl::get_texture_handle(state, gfx_def.primary_texture_handle, gfx_def.is_partially_transparent());
+		auto const& tex = state.open_gl.asset_textures[gfx_def.primary_texture_handle];
+		if(!handle || tex.size_x <= 0 || tex.size_y <= 0)
+			return;
+		float const tw = float(tex.size_x);
+		float const th = float(tex.size_y);
+		float sy = src_y / th;
+		float sh = src_h / th;
+		if(gfx_def.is_vertically_flipped()) {
+			sy = 1.0f - sy;
+			sh = -sh;
+		}
+		ogl::render_subrect_alpha(state, float(x), float(y), float(base_data.size.x), float(base_data.size.y), src_x / tw, sy, src_w / tw, sh, handle);
+	}
+};
+// page 2 totals: daily spending of the page's settings, or (Net) what they add to the daily balance
+template<bool Net>
+class budget_page2_total_text : public simple_text_element_base {
+public:
+	void on_update(sys::state& state) noexcept override {
+		auto const& d = vbudget::details(state);
+		float const spending = float(d.domestic_investments.actual_spending + d.overseas_penalty.actual_spending
+			+ d.subsidy.actual_spending + d.stockpile.actual_spending);
+		if constexpr(Net)
+			set_text(state, text::format_money(economy::estimate_tariff_export_income(state, state.local_player_nation) - spending));
+		else
+			set_text(state, text::format_money(spending));
+	}
+};
 
 class budget_window : public window_element_base {
 private:
@@ -1817,6 +1954,20 @@ private:
 	element_base* close_btn = nullptr;
 	dcon::gui_def_id main_bg_def{};
 	dcon::gui_def_id take_loan_def{};
+	// vanilla definitions page 2 borrows its look from
+	dcon::gui_def_id bg_budget_def{};
+	dcon::gui_def_id daily_expenses_def{};
+	dcon::gui_def_id ind_sub_desc_def{};
+	dcon::gui_def_id ind_sub_val_def{};
+	dcon::gui_def_id total_exp_def{};
+	dcon::gui_def_id section_desc_def{};
+	dcon::gui_def_id exp_val_def{};
+	dcon::gui_def_id gold_icon_def{};
+	dcon::gui_def_id construction_icon_def{};
+	dcon::gui_def_id admin_icon_def{};
+	dcon::gui_def_id ind_sup_icon_def{};
+	dcon::gui_def_id nat_stock_icon_def{};
+	dcon::gui_def_id tariff_icon_def{};
 
 public:
 	void on_create(sys::state& state) noexcept override {
@@ -1836,14 +1987,18 @@ public:
 
 		// debt is automatic (vanilla-style), so no debt toggle
 
-		// page 1 stays vanilla; the Alice-only settings live on a second page
+		// page 1 stays vanilla; the Alice-only settings live on a second page, drawn with the vanilla
+		// expenses panel artwork (from bg_budget) so it reads as a continuation of the budget screen
 		auto def_of = [&](std::string_view n) {
 			auto it = state.ui_state.defs_by_name.find(state.lookup_key(n));
 			return it != state.ui_state.defs_by_name.end() ? it->second.definition : dcon::gui_def_id{};
 		};
 
-		if(auto bdef = take_loan_def; bdef) { // the hidden vanilla "take loan" spot
-			auto more = make_element_by_type<budget_page_button>(state, bdef);
+		// page switch: a thin vanilla button in the empty bottom-left corner of the income panel
+		constexpr xy_pair page_button_pos{ 52, 332 };
+		if(take_loan_def) {
+			auto more = make_element_by_type<budget_page_button>(state, take_loan_def);
+			more->base_data.position = page_button_pos;
 			more->to_page2 = true;
 			more->set_button_text(state, text::produce_simple_string(state, "vanilla_budget_more_options"));
 			add_child_to_front(std::move(more));
@@ -1852,8 +2007,8 @@ public:
 		auto pg = std::make_unique<container_base>();
 		pg->base_data.position = xy_pair{ 0, 0 };
 		pg->base_data.size = base_data.size;
-		if(auto bg = main_bg_def; bg) // a second sheet of paper over page 1
-			pg->add_child_to_back(make_element_by_type<image_element_base>(state, bg));
+		if(main_bg_def) // a fresh sheet of the window's paper over page 1
+			pg->add_child_to_back(make_element_by_type<image_element_base>(state, main_bg_def));
 		{
 			auto blocker = std::make_unique<budget_page_blocker>();
 			blocker->base_data.position = xy_pair{ 0, 0 };
@@ -1861,67 +2016,101 @@ public:
 			pg->add_child_to_front(std::move(blocker));
 		}
 
-		constexpr int16_t col_label = 292;
-		constexpr int16_t col_slider = 452;
-		constexpr int16_t col_value = 672;
-		constexpr int16_t first_row = 120;
-		constexpr int16_t row_gap = 64;
-		int16_t row = 0;
-
-		if(auto ld = def_of("alice_domestic_investment_label"); ld) {
-			auto title = make_element_by_type<simple_text_element_base>(state, ld);
-			title->base_data.position = xy_pair{ col_label, 56 };
-			title->base_data.size.x = 440;
-			title->set_text(state, text::produce_simple_string(state, "vanilla_budget_page2_title"));
-			pg->add_child_to_front(std::move(title));
+		// the expenses panel of bg_budget: texture x 490..988, y 0..458 (below that starts the tariffs
+		// panel's border); vanilla shows it at window (508, 9)
+		constexpr int16_t panel_w = 498;
+		constexpr int16_t panel_h = 458;
+		int16_t const px = int16_t((base_data.size.x - panel_w) / 2);
+		constexpr int16_t py = 9;
+		if(bg_budget_def) {
+			auto art = std::make_unique<budget_art_piece>();
+			art->gfx = state.ui_defs.gui[bg_budget_def].data.image.gfx_object;
+			art->src_x = 490.0f;
+			art->src_y = 0.0f;
+			art->src_w = float(panel_w);
+			art->src_h = float(panel_h);
+			art->base_data.position = xy_pair{ px, py };
+			art->base_data.size = xy_pair{ panel_w, panel_h };
+			pg->add_child_to_front(std::move(art));
 		}
 
-		auto add_row = [&](std::string_view label_key, dcon::gui_def_id label_def, std::unique_ptr<element_base> slider, std::unique_ptr<element_base> value) {
-			int16_t y = int16_t(first_row + row * row_gap);
-			++row;
-			if(label_def) {
-				auto lbl = make_element_by_type<simple_text_element_base>(state, label_def);
-				lbl->base_data.position = xy_pair{ col_label, y };
-				if(!label_key.empty())
-					lbl->set_text(state, text::produce_simple_string(state, label_key));
-				pg->add_child_to_front(std::move(lbl));
-			}
-			if(slider) {
-				slider->base_data.position = xy_pair{ col_slider, y };
-				pg->add_child_to_front(std::move(slider));
-			}
-			if(value) {
-				value->base_data.position = xy_pair{ col_value, y };
-				pg->add_child_to_front(std::move(value));
-			}
+		auto place = [&](std::unique_ptr<element_base> e, int16_t x, int16_t y) {
+			if(!e)
+				return;
+			e->base_data.position = xy_pair{ int16_t(px + x), int16_t(py + y) };
+			pg->add_child_to_front(std::move(e));
+		};
+		auto text_at = [&](dcon::gui_def_id d, std::string_view key, int16_t x, int16_t y) {
+			if(!d)
+				return;
+			auto t = make_element_by_type<simple_text_element_base>(state, d);
+			t->set_text(state, text::produce_simple_string(state, key));
+			place(std::move(t), x, y);
+		};
+		auto icon_at = [&](dcon::gui_def_id d, int16_t x, int16_t y) {
+			if(d)
+				place(make_element_by_type<image_element_base>(state, d), x, y);
 		};
 
+		// title bar and the summary row, where vanilla shows "daily expenses" and industrial subsidies
+		text_at(daily_expenses_def, "vanilla_budget_page2_title", 102, 15);
+		icon_at(gold_icon_def, 25, 37);
+		text_at(ind_sub_desc_def, "vanilla_budget_page2_spending", 64, 43);
+		if(ind_sub_val_def)
+			place(make_element_by_type<budget_page2_total_text<false>>(state, ind_sub_val_def), 402, 45);
+		if(total_exp_def) // the big tag at the bottom: what this page adds to (or takes from) the treasury each day
+			place(make_element_by_type<budget_page2_total_text<true>>(state, total_exp_def), 245, 428);
+
+		// the five sections: strip tops in the artwork (texture y), tall or short like vanilla's
+		struct section {
+			int16_t strip;
+			bool tall;
+		};
+		constexpr section sections[5] = { { 70, true }, { 151, false }, { 207, false }, { 262, true }, { 343, true } };
+		int32_t next = 0;
+		auto add_row = [&](dcon::gui_def_id icon, std::string_view label_key, dcon::gui_def_id label_def_fallback, std::unique_ptr<element_base> slider, std::unique_ptr<element_base> value) {
+			if(next >= 5)
+				return;
+			auto const& sec = sections[next++];
+			int16_t const inner = sec.tall ? 36 : 24; // slider and value line, as in vanilla
+			icon_at(icon, 25, int16_t(sec.strip - 7));
+			if(section_desc_def)
+				text_at(section_desc_def, label_key, 64, int16_t(sec.strip + 1));
+			else if(label_def_fallback)
+				text_at(label_def_fallback, label_key, 64, int16_t(sec.strip + 1));
+			if(slider)
+				place(std::move(slider), 147, int16_t(sec.strip + inner));
+			if(value)
+				place(std::move(value), 407, int16_t(sec.strip + inner));
+		};
+		auto value_def = [&](std::string_view alice_def) { return exp_val_def ? exp_val_def : def_of(alice_def); };
+
 		if(def_of("alice_domestic_investment_slider")) {
-			add_row("", def_of("alice_domestic_investment_label"),
+			add_row(construction_icon_def, "vanilla_budget_domestic_investment", def_of("alice_domestic_investment_label"),
 				make_element_by_type<domestic_investment_slider>(state, def_of("alice_domestic_investment_slider")),
-				make_element_by_type<domestic_investment_estimated_text>(state, def_of("alice_domestic_investment_value")));
+				make_element_by_type<domestic_investment_estimated_text>(state, value_def("alice_domestic_investment_value")));
 		}
 		if(def_of("alice_overseas_maintenance_slider")) {
-			add_row("", def_of("alice_overseas_maintenance_label"),
+			add_row(admin_icon_def, "BUDGET_OVERSEAS", def_of("alice_overseas_maintenance_label"),
 				make_element_by_type<overseas_maintenance_slider>(state, def_of("alice_overseas_maintenance_slider")),
-				make_element_by_type<overseas_maintenance_estimated_text>(state, def_of("alice_overseas_maintenance_value")));
+				make_element_by_type<overseas_maintenance_estimated_text>(state, value_def("alice_overseas_maintenance_value")));
 		}
 		if(def_of("alice_tariffs_export_slider")) {
-			add_row("alice_budget_tariffs_export", def_of("alice_tariffs_export_label"),
-				make_element_by_type<budget_extra_slider<budget_slider_target::tariffs_export>>(state, def_of("alice_tariffs_export_slider")),
-				make_element_by_type<budget_extra_value_text<budget_slider_target::tariffs_export>>(state, def_of("alice_tariffs_export_value")));
-			add_row("vanilla_budget_subsidies", def_of("alice_subsidies_label"),
+			add_row(ind_sup_icon_def, "BUDGET_INDUSTRIAL_SUBSIDIES", def_of("alice_subsidies_label"),
 				make_element_by_type<budget_extra_slider<budget_slider_target::subsidies>>(state, def_of("alice_subsidies_slider")),
-				make_element_by_type<budget_extra_value_text<budget_slider_target::subsidies>>(state, def_of("alice_subsidies_value")));
-			add_row("national_stockpile", def_of("alice_stockpile_spending_label"),
+				make_element_by_type<budget_extra_value_text<budget_slider_target::subsidies>>(state, value_def("alice_subsidies_value")));
+			add_row(nat_stock_icon_def, "BUDGET_NATIONAL_STOCKPILE", def_of("alice_stockpile_spending_label"),
 				make_element_by_type<budget_extra_slider<budget_slider_target::stockpile_filling>>(state, def_of("alice_stockpile_spending_slider")),
-				make_element_by_type<budget_extra_value_text<budget_slider_target::stockpile_filling>>(state, def_of("alice_stockpile_spending_value")));
+				make_element_by_type<budget_extra_value_text<budget_slider_target::stockpile_filling>>(state, value_def("alice_stockpile_spending_value")));
+			add_row(tariff_icon_def, "alice_budget_tariffs_export", def_of("alice_tariffs_export_label"),
+				make_element_by_type<budget_extra_slider<budget_slider_target::tariffs_export>>(state, def_of("alice_tariffs_export_slider")),
+				make_element_by_type<budget_extra_value_text<budget_slider_target::tariffs_export>>(state, value_def("alice_tariffs_export_value")));
 		}
 
-		if(auto bdef = take_loan_def; bdef) {
-			auto back = make_element_by_type<budget_page_button>(state, bdef);
+		if(take_loan_def) { // centred under the panel
+			auto back = make_element_by_type<budget_page_button>(state, take_loan_def);
+			back->base_data.position = xy_pair{ int16_t((base_data.size.x - back->base_data.size.x) / 2), int16_t(py + panel_h + 18) };
 			back->to_page2 = false;
-			back->base_data.position = xy_pair{ int16_t((base_data.size.x - back->base_data.size.x) / 2), 560 };
 			back->set_button_text(state, text::produce_simple_string(state, "vanilla_budget_back"));
 			pg->add_child_to_front(std::move(back));
 		}
@@ -1936,13 +2125,24 @@ public:
 	}
 
 	std::unique_ptr<element_base> make_child(sys::state& state, std::string_view name, dcon::gui_def_id id) noexcept override {
+		{
+			struct { std::string_view n; dcon::gui_def_id* d; } const wanted[] = {
+				{ "bg_budget", &bg_budget_def }, { "daily_expenses", &daily_expenses_def }, { "ind_sub_desc", &ind_sub_desc_def },
+				{ "ind_sub_val", &ind_sub_val_def }, { "total_exp", &total_exp_def }, { "education_desc", &section_desc_def },
+				{ "exp_val_0", &exp_val_def }, { "icon_3", &gold_icon_def }, { "nat_stock_construction_icon", &construction_icon_def },
+				{ "icon_8", &admin_icon_def }, { "icon_6", &ind_sup_icon_def }, { "icon_5", &nat_stock_icon_def }, { "icon_11", &tariff_icon_def } };
+			for(auto const& w : wanted) {
+				if(name == w.n)
+					*w.d = id;
+			}
+		}
 		if(name == "main_bg") {
 			main_bg_def = id;
 			return make_element_by_type<image_element_base>(state, id);
 		} else if(name == "bg_budget") {
 			return make_element_by_type<opaque_element_base>(state, id);
-		} else if(name == "tariff_mid") {
-			return make_element_by_type<invisible_element>(state, id);
+		} else if(name == "tariff_mid") { // vanilla centre mark: 0% on the tariff slider
+			return make_element_by_type<image_element_base>(state, id);
 		} else if(name == "close_button") {
 			auto ptr = make_element_by_type<generic_close_button>(state, id);
 			close_btn = ptr.get();
@@ -1960,16 +2160,14 @@ public:
 		} else if(name == "interest_val") {
 			return make_element_by_type<nation_budget_interest_text>(state, id);
 		} else if(name == "tab_takenloans") {
-			return make_element_by_type<invisible_element>(state, id);
+			return make_element_by_type<debt_tab_button<false>>(state, id);
 		} else if(name == "tab_givenloans") {
-			return make_element_by_type<invisible_element>(state, id);
-		} else if(name == "givenloans_text") {
-			return make_element_by_type<invisible_element>(state, id);
+			return make_element_by_type<debt_tab_button<true>>(state, id);
 		} else if(name == "take_loan") {
-			take_loan_def = id;
-			return make_element_by_type<invisible_element>(state, id);
+			take_loan_def = id; // its thin button look is reused for the page buttons
+			return make_element_by_type<budget_take_loan_button>(state, id);
 		} else if(name == "repay_loan") {
-			return make_element_by_type<invisible_element>(state, id);
+			return make_element_by_type<budget_repay_loan_button>(state, id);
 		} else if(name == "gunboat_alert") {
 			return make_element_by_type<invisible_element>(state, id);
 		} else if(name == "chart_debt") {

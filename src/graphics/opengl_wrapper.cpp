@@ -1552,6 +1552,19 @@ void render_subrect(sys::state const& state, float target_x, float target_y, flo
 	glDrawArrays(GL_TRIANGLE_FAN, 0, 4);
 }
 
+void render_subrect_alpha(sys::state const& state, float target_x, float target_y, float target_width, float target_height, float source_x, float source_y, float source_width, float source_height, GLuint texture_handle) {
+	bind_vertices_by_rotation(state, ui::rotation::upright, false, false);
+	GLuint subroutines[2] = { parameters::enabled, parameters::subsprite_ca };
+	glUniform2ui(state.open_gl.ui_shader_subroutines_index_uniform, subroutines[0], subroutines[1]);
+
+	glActiveTexture(GL_TEXTURE0);
+	glBindTexture(GL_TEXTURE_2D, texture_handle);
+
+	glUniform4f(state.open_gl.ui_shader_d_rect_uniform, target_x, target_y, target_width, target_height);
+	glUniform4f(state.open_gl.ui_shader_subrect_uniform, source_x, source_width, source_y, source_height);
+	glDrawArrays(GL_TRIANGLE_FAN, 0, 4);
+}
+
 void animation::start_animation(sys::state& state, int32_t x, int32_t y, int32_t w, int32_t h, type t, int32_t runtime) {
 	start_state.ready(state);
 	state.current_scene.get_root(state)->impl_render(state, 0, 0);

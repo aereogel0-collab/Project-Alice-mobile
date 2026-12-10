@@ -2221,3 +2221,7 @@ vanilla_budget_subsidies;Industrial Subsidies
 vanilla_budget_more_options;More options
 vanilla_budget_back;Back
 vanilla_budget_page2_title;Other budget settings
+vanilla_budget_domestic_investment;Domestic Investment
+vanilla_budget_page2_spending;Daily spending
+vanilla_loan_can_borrow;Can still borrow:
+vanilla_loans_given_note;Countries borrow only from their own national bank, so no other country can owe you money.

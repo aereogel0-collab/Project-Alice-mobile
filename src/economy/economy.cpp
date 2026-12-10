@@ -3925,7 +3925,9 @@ void daily_update(sys::state& state, bool presimulation, float presimulation_sta
 				// take the loan
 				state.world.nation_set_local_loan(n, current_loan + additional_funding);
 				state.world.nation_set_treasury(n, 0);
-			} else {
+			} else if(!state.world.nation_get_is_player_controlled(n)) {
+				// vanilla: a player's loans stay until repaid from the budget screen (borrowing when the
+				// treasury runs dry stays automatic); other nations still repay from spare money
 				// repay the loan
 				auto money_before = state.world.nation_get_treasury(n);
 				auto paid_loan = std::min(money_before, current_loan);
@@ -6606,8 +6608,9 @@ void bound_budget_settings(sys::state& state, dcon::nation_id n) {
 		max_tariff = std::max(min_tariff, max_tariff);
 
 		{
+			// import tariffs may go below zero (vanilla import subsidies) when the ruling party allows it
 			auto& tariff = state.world.nation_get_tariffs_import(n);
-			state.world.nation_set_tariffs_import(n, int8_t(std::clamp(std::clamp(int32_t(tariff), min_tariff, max_tariff), 0, 100)));
+			state.world.nation_set_tariffs_import(n, int8_t(std::clamp(std::clamp(int32_t(tariff), min_tariff, max_tariff), -100, 100)));
 		}
 
 		{

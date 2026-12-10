@@ -4627,6 +4627,48 @@ void execute_set_supply_priority_for_navies_in_battle(sys::state& state, dcon::n
 	military::set_supply_priority_for_navies_in_battle<actor::player>(state, source, data.setting);
 }
 
+// vanilla budget loans. The debt is held by the nation's own national bank (see economy.cpp): taking a loan
+// moves money into the treasury and adds it to the debt, repaying moves it back. Interest is charged daily.
+void take_loan(sys::state& state, dcon::nation_id source, float amount) {
+	command_data p{ command_type::take_loan, state.local_player_id };
+	auto data = loan_data{ amount };
+	p << data;
+	add_to_command_queue(state, p);
+}
+bool can_take_loan(sys::state& state, dcon::nation_id source, float amount) {
+	if(!std::isfinite(amount) || !(amount > 0.0f))
+		return false;
+	if(!economy::can_take_loans(state, source))
+		return false;
+	return economy::max_loan(state, source) - state.world.nation_get_local_loan(source) > 0.0f;
+}
+void execute_take_loan(sys::state& state, dcon::nation_id source, float amount) {
+	auto const room = std::max(0.0f, economy::max_loan(state, source) - state.world.nation_get_local_loan(source));
+	amount = std::min(amount, room);
+	if(!(amount > 0.0f))
+		return;
+	state.world.nation_set_local_loan(source, state.world.nation_get_local_loan(source) + amount);
+	state.world.nation_set_treasury(source, state.world.nation_get_treasury(source) + amount);
+}
+void repay_loan(sys::state& state, dcon::nation_id source, float amount) {
+	command_data p{ command_type::repay_loan, state.local_player_id };
+	auto data = loan_data{ amount };
+	p << data;
+	add_to_command_queue(state, p);
+}
+bool can_repay_loan(sys::state& state, dcon::nation_id source, float amount) {
+	if(!std::isfinite(amount) || !(amount > 0.0f))
+		return false;
+	return state.world.nation_get_local_loan(source) > 0.0f && state.world.nation_get_treasury(source) > 0.0f;
+}
+void execute_repay_loan(sys::state& state, dcon::nation_id source, float amount) {
+	amount = std::min({ amount, state.world.nation_get_local_loan(source), state.world.nation_get_treasury(source) });
+	if(!(amount > 0.0f))
+		return;
+	state.world.nation_set_local_loan(source, state.world.nation_get_local_loan(source) - amount);
+	state.world.nation_set_treasury(source, state.world.nation_get_treasury(source) - amount);
+}
+
 void toggle_unit_ai_control(sys::state& state, dcon::nation_id source, dcon::army_id a) {
 
 	command_data p{ command_type::toggle_unit_ai_control, state.local_player_id };
@@ -7286,6 +7328,14 @@ bool can_perform_command(sys::state& state, command_data& c) {
 	{
 		return can_set_supply_priority_for_navies_in_battle(state, c);
 	}
+	case command_type::take_loan:
+	{
+		return can_take_loan(state, source, c.get_payload<loan_data>().amount);
+	}
+	case command_type::repay_loan:
+	{
+		return can_repay_loan(state, source, c.get_payload<loan_data>().amount);
+	}
 
 		// common mp commands
 	case command_type::chat_message:
@@ -8308,6 +8358,16 @@ void execute_command(sys::state& state, command_data& c) {
 	case command_type::set_supply_priority_for_navies_in_battle:
 	{
 		execute_set_supply_priority_for_navies_in_battle(state, source_nation, c);
+		break;
+	}
+	case command_type::take_loan:
+	{
+		execute_take_loan(state, source_nation, c.get_payload<loan_data>().amount);
+		break;
+	}
+	case command_type::repay_loan:
+	{
+		execute_repay_loan(state, source_nation, c.get_payload<loan_data>().amount);
 		break;
 	}
 	}

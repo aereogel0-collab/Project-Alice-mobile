@@ -112,6 +112,10 @@ vec4 subsprite_c(vec2 tc) {
 	vec4 cc = texture(texture_sampler, vec2(tc.x * subrect.y + subrect.x, tc.y * subrect.a + subrect.z));
 	return vec4(cc.r, cc.g, cc.b, 1.0f);
 }
+//layout(index = 27) subroutine(font_function_class)
+vec4 subsprite_ca(vec2 tc) {
+	return texture(texture_sampler, vec2(tc.x * subrect.y + subrect.x, tc.y * subrect.a + subrect.z));
+}
 //layout(index = 22) subroutine(font_function_class)
 vec4 linegraph_acolor(vec2 tc) {
 	return vec4(inner_color, border_size);
@@ -260,6 +264,7 @@ case 23: return stripchart(tc);
 case 24: return triangle_strip(tc);
 case 25: return fixed_size_repeat_border(tc);
 case 26: return corners(tc);
+case 27: return subsprite_ca(tc);
 default: break;
 	}
 	return vec4(0.f, 0.f, 1.f, 1.f);
