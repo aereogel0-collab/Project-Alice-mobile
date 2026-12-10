@@ -1239,3 +1239,39 @@ vanilla_custom_pattern_6;Franja ancha
 vanilla_custom_pattern_7;Cantón
 vanilla_custom_pattern_8;Borde
 vanilla_custom_pattern_9;Barras al asta
+vanilla_flag_add_symbol;Añadir un símbolo
+vanilla_flag_background;Fondo
+vanilla_flag_centre;Centrar
+vanilla_flag_colours;Colores: toca un recuadro y luego un color
+vanilla_flag_custom;Bandera personalizada
+vanilla_flag_design;Diseñar bandera
+vanilla_flag_designed;Bandera diseñada
+vanilla_flag_designer;Diseñador de banderas
+vanilla_flag_designer_hint;Arrastra sobre la bandera para mover el símbolo elegido
+vanilla_flag_done;Listo
+vanilla_flag_from_library;Bandera de la lista
+vanilla_flag_layer;Color del diseño
+vanilla_flag_library;Banderas
+vanilla_flag_library_hint;Toca una bandera para usarla. Arrastra para desplazarte.
+vanilla_flag_missing_extras;Copia la carpeta alice_extras en tu carpeta de Victoria 2 para usar esto.
+vanilla_flag_page;Página
+vanilla_flag_patterns;Diseños
+vanilla_flag_remove_symbol;Quitar el símbolo elegido
+vanilla_flag_results;banderas
+vanilla_flag_search;Buscar:
+vanilla_flag_search_more;Buscar más
+vanilla_flag_size;Tamaño
+vanilla_flag_symbol;Símbolo
+vanilla_flag_symbol_colour;Color del símbolo
+vanilla_flag_symbols;Símbolos
+vanilla_flag_symbols_label;Símbolos:
+vanilla_flag_variant;variante
+vanilla_flag_variant_c;Comunista
+vanilla_flag_variant_f;Fascista
+vanilla_flag_variant_m;Monarquía
+vanilla_font_alice;Project Alice
+vanilla_font_classic;Victoria 2 (clásica)
+vanilla_font_hint;Toca una fuente para usarla
+vanilla_font_no_extras;Más fuentes: copia alice_extras en tu carpeta de Victoria 2
+vanilla_font_option;Fuente
+vanilla_font_title;Fuente

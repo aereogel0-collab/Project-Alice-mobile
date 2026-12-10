@@ -2257,3 +2257,39 @@ vanilla_custom_pattern_6;Wide band
 vanilla_custom_pattern_7;Canton
 vanilla_custom_pattern_8;Border
 vanilla_custom_pattern_9;Hoist bars
+vanilla_flag_add_symbol;Add a symbol
+vanilla_flag_background;Background
+vanilla_flag_centre;Centre
+vanilla_flag_colours;Colours: tap a box, then a colour
+vanilla_flag_custom;Custom flag
+vanilla_flag_design;Design flag
+vanilla_flag_designed;Designed flag
+vanilla_flag_designer;Flag designer
+vanilla_flag_designer_hint;Drag on the flag to move the selected symbol
+vanilla_flag_done;Done
+vanilla_flag_from_library;Library flag
+vanilla_flag_layer;Pattern colour
+vanilla_flag_library;Flags
+vanilla_flag_library_hint;Tap a flag to use it. Drag up or down to scroll.
+vanilla_flag_missing_extras;Copy the alice_extras folder into your Victoria 2 folder to use this.
+vanilla_flag_page;Page
+vanilla_flag_patterns;Patterns
+vanilla_flag_remove_symbol;Remove the selected symbol
+vanilla_flag_results;flags
+vanilla_flag_search;Search:
+vanilla_flag_search_more;Search more
+vanilla_flag_size;Size
+vanilla_flag_symbol;Symbol
+vanilla_flag_symbol_colour;Symbol colour
+vanilla_flag_symbols;Symbols
+vanilla_flag_symbols_label;Symbols:
+vanilla_flag_variant;variant
+vanilla_flag_variant_c;Communist
+vanilla_flag_variant_f;Fascist
+vanilla_flag_variant_m;Monarchy
+vanilla_font_alice;Project Alice
+vanilla_font_classic;Victoria 2 (classic)
+vanilla_font_hint;Tap a font to use it
+vanilla_font_no_extras;More fonts: copy alice_extras into your Victoria 2 folder
+vanilla_font_option;Font
+vanilla_font_title;Font

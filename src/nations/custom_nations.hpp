@@ -134,12 +134,15 @@ struct release_data {
 	dcon::ideology_id ruling_ideology;
 	uint8_t province_count = 0;
 	std::array<dcon::province_id, max_provinces> provinces;
+	sys::custom_flag_design flag; // designer or library flag (mode 1, 2); mode 0: the pattern/copy in design
 };
 
 bool is_custom_tag(uint32_t identifying_int);
 bool is_custom(sys::state& state, dcon::national_identity_id id);
 // the saved design of a custom identity's nation, if a satellite was made with it
 sys::custom_nation_design const* design_of(sys::state& state, dcon::national_identity_id id);
+// its designer or library flag (mode 1 or 2), if it has one
+sys::custom_flag_design const* flag_of(sys::state& state, dcon::national_identity_id id);
 dcon::national_identity_id free_identity(sys::state& state);
 std::vector<dcon::ideology_id> available_ideologies(sys::state& state);
 bool province_can_go(sys::state& state, dcon::nation_id source, dcon::province_id p);

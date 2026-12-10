@@ -7134,7 +7134,7 @@ guiTypes = {
 	windowType = {
 		name = "alice_custom_release_window"
 		position = { -510 40 }
-		size = { 500 540 }
+		size = { 500 560 }
 		moveable = 0
 		Orientation = "UPPER_RIGHT"
 		guiButtonType = {
@@ -7251,30 +7251,287 @@ guiTypes = {
 		}
 		guiButtonType = {
 			name = "copy_flag"
-			position = { 170 392 }
+			position = { 170 384 }
 			quadTextureSprite = "GFX_button_standard_144"
 			buttonText = "vanilla_custom_copy_flag"
 			buttonFont = "vic_18_black"
 		}
+		guiButtonType = {
+			name = "search_flags"
+			position = { 322 384 }
+			quadTextureSprite = "GFX_button_standard_144"
+			buttonText = "vanilla_flag_search_more"
+			buttonFont = "vic_18_black"
+		}
+		guiButtonType = {
+			name = "design_flag"
+			position = { 170 420 }
+			quadTextureSprite = "GFX_button_standard_144"
+			buttonText = "vanilla_flag_design"
+			buttonFont = "vic_18_black"
+		}
 		instantTextBoxType = {
 			name = "copy_status"
-			position = { 170 428 }
+			position = { 45 464 }
 			font = "vic_18"
-			maxsize = { 300 20 }
+			maxsize = { 420 20 }
 			format = left
 		}
 		guiButtonType = {
 			name = "cancel"
-			position = { 25 480 }
+			position = { 25 500 }
 			quadTextureSprite = "GFX_button_standard_144"
 			buttonText = "CANCEL"
 			buttonFont = "vic_18_black"
 		}
 		guiButtonType = {
 			name = "create"
-			position = { 331 480 }
+			position = { 331 500 }
 			quadTextureSprite = "GFX_button_standard_144"
 			buttonText = "vanilla_custom_create"
+			buttonFont = "vic_18_black"
+		}
+	}
+
+	# custom satellites: the flag designer (Age of History 2 style: pattern, colours, symbols placed by hand)
+	windowType = {
+		name = "alice_flag_designer_window"
+		position = { -450 -305 }
+		size = { 900 610 }
+		moveable = 0
+		Orientation = "CENTER"
+		guiButtonType = {
+			name = "background"
+			quadTextureSprite = "SandboxFloaterBackground"
+			position = { 0 0 }
+		}
+		iconType = {
+			name = "banner"
+			spriteType = "GFX_default_popup_banner"
+			position = { 193 42 }
+			Orientation = "UPPER_LEFT"
+		}
+		instantTextBoxType = {
+			name = "title"
+			position = { 193 50 }
+			font = "vic_22_bl"
+			borderSize = { 4 8 }
+			maxsize = { 514 32 }
+			format = centre
+		}
+		instantTextBoxType = {
+			name = "colours_label"
+			position = { 34 306 }
+			font = "vic_18"
+			maxsize = { 306 20 }
+			format = left
+		}
+		instantTextBoxType = {
+			name = "symbols_label"
+			position = { 34 474 }
+			font = "vic_18"
+			maxsize = { 110 20 }
+			format = left
+		}
+		guiButtonType = {
+			name = "size_minus"
+			position = { 34 516 }
+			quadTextureSprite = "GFX_slider_left"
+		}
+		instantTextBoxType = {
+			name = "size_value"
+			position = { 56 516 }
+			font = "vic_18"
+			maxsize = { 110 20 }
+			format = centre
+		}
+		guiButtonType = {
+			name = "size_plus"
+			position = { 168 516 }
+			quadTextureSprite = "GFX_slider_right"
+		}
+		guiButtonType = {
+			name = "centre_symbol"
+			position = { 196 510 }
+			quadTextureSprite = "GFX_button_standard_144"
+			buttonText = "vanilla_flag_centre"
+			buttonFont = "vic_18_black"
+		}
+		guiButtonType = {
+			name = "tab_patterns"
+			position = { 370 96 }
+			quadTextureSprite = "GFX_button_standard_144"
+			buttonText = "vanilla_flag_patterns"
+			buttonFont = "vic_18_black"
+		}
+		guiButtonType = {
+			name = "tab_symbols"
+			position = { 520 96 }
+			quadTextureSprite = "GFX_button_standard_144"
+			buttonText = "vanilla_flag_symbols"
+			buttonFont = "vic_18_black"
+		}
+		guiButtonType = {
+			name = "page_prev"
+			position = { 690 102 }
+			quadTextureSprite = "GFX_slider_left"
+		}
+		instantTextBoxType = {
+			name = "page_text"
+			position = { 712 102 }
+			font = "vic_18"
+			maxsize = { 130 20 }
+			format = centre
+		}
+		guiButtonType = {
+			name = "page_next"
+			position = { 844 102 }
+			quadTextureSprite = "GFX_slider_right"
+		}
+		instantTextBoxType = {
+			name = "hint"
+			position = { 34 556 }
+			font = "vic_18"
+			maxsize = { 520 20 }
+			format = left
+		}
+		guiButtonType = {
+			name = "cancel"
+			position = { 580 552 }
+			quadTextureSprite = "GFX_button_standard_144"
+			buttonText = "CANCEL"
+			buttonFont = "vic_18_black"
+		}
+		guiButtonType = {
+			name = "done"
+			position = { 730 552 }
+			quadTextureSprite = "GFX_button_standard_144"
+			buttonText = "vanilla_flag_done"
+			buttonFont = "vic_18_black"
+		}
+	}
+
+	# custom satellites: "Search more", a searchable list of library flags shown as (flag) - name blocks
+	windowType = {
+		name = "alice_flag_library_window"
+		position = { -450 -305 }
+		size = { 900 610 }
+		moveable = 0
+		Orientation = "CENTER"
+		guiButtonType = {
+			name = "background"
+			quadTextureSprite = "SandboxFloaterBackground"
+			position = { 0 0 }
+		}
+		iconType = {
+			name = "banner"
+			spriteType = "GFX_default_popup_banner"
+			position = { 193 42 }
+			Orientation = "UPPER_LEFT"
+		}
+		instantTextBoxType = {
+			name = "title"
+			position = { 193 50 }
+			font = "vic_22_bl"
+			borderSize = { 4 8 }
+			maxsize = { 514 32 }
+			format = centre
+		}
+		instantTextBoxType = {
+			name = "search_label"
+			position = { 34 102 }
+			font = "vic_18"
+			maxsize = { 90 20 }
+			format = left
+		}
+		editBoxType = {
+			name = "search_edit"
+			position = { 124 96 }
+			size = { 500 32 }
+			textureFile = "gfx\\interface\\small_tiles_dialog.dds"
+			font = "vic_18"
+			borderSize = { 8 4 }
+			text = ""
+			orientation = "UPPER_LEFT"
+		}
+		instantTextBoxType = {
+			name = "result_count"
+			position = { 640 102 }
+			font = "vic_18"
+			maxsize = { 230 20 }
+			format = right
+		}
+		instantTextBoxType = {
+			name = "hint"
+			position = { 34 556 }
+			font = "vic_18"
+			maxsize = { 480 20 }
+			format = left
+		}
+		guiButtonType = {
+			name = "page_prev"
+			position = { 532 558 }
+			quadTextureSprite = "GFX_slider_left"
+		}
+		instantTextBoxType = {
+			name = "page_text"
+			position = { 554 558 }
+			font = "vic_18"
+			maxsize = { 140 20 }
+			format = centre
+		}
+		guiButtonType = {
+			name = "page_next"
+			position = { 696 558 }
+			quadTextureSprite = "GFX_slider_right"
+		}
+		guiButtonType = {
+			name = "cancel"
+			position = { 730 552 }
+			quadTextureSprite = "GFX_button_standard_144"
+			buttonText = "CANCEL"
+			buttonFont = "vic_18_black"
+		}
+	}
+
+	# options: choosing the game's font (Victoria 2, Project Alice, or one of alice_extras/fonts)
+	windowType = {
+		name = "alice_font_picker_window"
+		position = { -250 -280 }
+		size = { 500 560 }
+		moveable = 0
+		Orientation = "CENTER"
+		guiButtonType = {
+			name = "background"
+			quadTextureSprite = "SandboxFloaterBackground"
+			position = { 0 0 }
+		}
+		iconType = {
+			name = "banner"
+			spriteType = "GFX_default_popup_banner"
+			position = { -7 42 }
+			Orientation = "UPPER_LEFT"
+		}
+		instantTextBoxType = {
+			name = "title"
+			position = { 0 50 }
+			font = "vic_22_bl"
+			borderSize = { 4 8 }
+			maxsize = { 500 32 }
+			format = centre
+		}
+		instantTextBoxType = {
+			name = "hint"
+			position = { 30 470 }
+			font = "vic_18"
+			maxsize = { 440 20 }
+			format = centre
+		}
+		guiButtonType = {
+			name = "close"
+			position = { 178 500 }
+			quadTextureSprite = "GFX_button_standard_144"
+			buttonText = "vanilla_flag_done"
 			buttonFont = "vic_18_black"
 		}
 	}

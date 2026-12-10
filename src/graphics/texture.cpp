@@ -2,6 +2,7 @@
 #include "system_state.hpp"
 #include "simple_fs.hpp"
 #include "custom_nations.hpp"
+#include "custom_flags.hpp"
 
 #define STB_IMAGE_IMPLEMENTATION 1
 #define STBI_NO_STDIO 1
@@ -936,7 +937,21 @@ GLuint get_flag_handle(sys::state& state, dcon::national_identity_id nat_id, dco
 	if(state.open_gl.asset_textures[id].loaded) {
 		return state.open_gl.asset_textures[id].texture_handle;
 	} else if(nations::custom::is_custom(state, masq_nat_id)) {
-		// custom satellite: a copy of another country's flag, or drawn from the player's pattern
+		// custom satellite: its designer or library flag, a copy of another country's flag, or the player's pattern
+		if(auto const* f = nations::custom::flag_of(state, masq_nat_id)) {
+			auto img = f->mode == 1 ? nations::custom_flags::compose(state, *f) : nations::custom_flags::library_picture(state, f->library_flag);
+			if(img.valid()) {
+				auto& tex = state.open_gl.asset_textures[id];
+				tex.texture_handle = ogl::make_gl_texture(img.rgba.data(), uint32_t(img.w), uint32_t(img.h), 4);
+				if(tex.texture_handle)
+					ogl::set_gltex_parameters(tex.texture_handle, GL_TEXTURE_2D, GL_LINEAR_MIPMAP_NEAREST, GL_CLAMP_TO_EDGE);
+				tex.size_x = img.w;
+				tex.size_y = img.h;
+				tex.channels = 4;
+				tex.loaded = true;
+				return tex.texture_handle;
+			}
+		}
 		auto const* d = nations::custom::design_of(state, masq_nat_id);
 		if(d && d->flag_copy_of) {
 			auto copied = dcon::national_identity_id(dcon::national_identity_id::value_base_t(d->flag_copy_of - 1));

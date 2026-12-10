@@ -4533,6 +4533,11 @@ object {
 		tag{ save }
 	}
 	property {
+		name{ custom_flag }
+		type{ sys::custom_flag_design }
+		tag{ save }
+	}
+	property {
 		name{ stockpile_targets }
 		type{ array{commodity_id}{float} }
 		tag{ save }

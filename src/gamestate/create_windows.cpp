@@ -154,6 +154,20 @@ void create_in_game_windows(sys::state& state) {
 			state.ui_state.custom_release_window = window.get();
 			state.ui_state.custom_release_root->add_child_to_front(std::move(window));
 		}
+		auto designer_key = state.lookup_key("alice_flag_designer_window");
+		if(auto it = state.ui_state.defs_by_name.find(designer_key); it != state.ui_state.defs_by_name.end()) {
+			auto window = ui::make_element_by_type<ui::flag_designer_window>(state, it->second.definition);
+			state.ui_state.flag_designer_window = window.get();
+			window->set_visible(state, false);
+			state.ui_state.custom_release_root->add_child_to_front(std::move(window));
+		}
+		auto library_key = state.lookup_key("alice_flag_library_window");
+		if(auto it = state.ui_state.defs_by_name.find(library_key); it != state.ui_state.defs_by_name.end()) {
+			auto window = ui::make_element_by_type<ui::flag_library_window>(state, it->second.definition);
+			state.ui_state.flag_library_window = window.get();
+			window->set_visible(state, false);
+			state.ui_state.custom_release_root->add_child_to_front(std::move(window));
+		}
 	}
 	// create ui for army selector
 	{

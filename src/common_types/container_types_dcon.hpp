@@ -33,6 +33,28 @@ struct custom_nation_design {
 	uint8_t in_use = 0;                 // 1 once a satellite was made with this design
 };
 
+// The flag of a custom satellite when it comes from the flag designer or the flag library (the Age of History 2
+// style assets the player installs in alice_extras/, see nations/custom_flags.hpp). Plain bytes, no padding.
+struct custom_flag_symbol {
+	uint32_t color = 0x00FFFFFF;        // tint, 0x00BBGGRR
+	int16_t x = 500;                    // centre, thousandths of the flag's width
+	int16_t y = 500;                    // centre, thousandths of the flag's height
+	uint16_t size = 500;                // height, thousandths of the flag's height
+	uint16_t symbol = 0;                // symbol picture number + 1 (flag_editor/overlays/overN.png); 0 = none
+};
+struct custom_flag_design {
+	static constexpr uint32_t max_layers = 5;  // pattern masks drawn over the background
+	static constexpr uint32_t max_symbols = 4;
+	uint32_t library_flag = 0;          // mode 2: hash of the library flag's original file name
+	uint32_t background = 0;            // 0x00BBGGRR
+	uint32_t layer_colors[max_layers] = { 0, 0, 0, 0, 0 };
+	custom_flag_symbol symbols[max_symbols];
+	uint16_t division = 0;              // pattern number + 1 (flag_editor/divisions/divN_*.png); 0 = plain background
+	uint8_t mode = 0;                   // 0: custom_nation_design's pattern or copied flag; 1: flag designer; 2: library
+	uint8_t padding = 0;
+};
+static_assert(sizeof(custom_flag_design) == 4 + 4 + 4 * 5 + 12 * 4 + 4);
+
 struct gamerule_option {
 	dcon::text_key name;
 

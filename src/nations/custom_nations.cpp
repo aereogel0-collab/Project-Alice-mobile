@@ -27,6 +27,13 @@ sys::custom_nation_design const* design_of(sys::state& state, dcon::national_ide
 	return d.in_use ? &d : nullptr;
 }
 
+sys::custom_flag_design const* flag_of(sys::state& state, dcon::national_identity_id id) {
+	if(!design_of(state, id))
+		return nullptr;
+	auto const& f = state.world.nation_get_custom_flag(state.world.national_identity_get_nation_from_identity_holder(id));
+	return (f.mode == 1 || f.mode == 2) ? &f : nullptr;
+}
+
 // a custom identity whose nation holds no land
 dcon::national_identity_id free_identity(sys::state& state) {
 	for(auto id : state.world.in_national_identity) {
@@ -183,6 +190,11 @@ void execute_release(sys::state& state, dcon::nation_id source, release_data con
 			design.flag_copy_of = 0;
 	}
 	state.world.nation_set_custom_design(holder, design);
+	auto flag = data.flag;
+	if(flag.mode > 2 || (flag.mode == 2 && !flag.library_flag))
+		flag.mode = 0;
+	flag.padding = 0;
+	state.world.nation_set_custom_flag(holder, flag);
 
 	if(auto party = party_of_ideology(state, ident, data.ruling_ideology); party_available(state, party)) {
 		// the inherited government must allow the chosen party; otherwise the closest government that does (same kind

@@ -116,6 +116,8 @@ struct state {
 	element_base* topbar_subwindow = nullptr; // current tab window
 	element_base* province_window = nullptr;
 	element_base* custom_release_window = nullptr; // release nations -> custom releasable (gui_custom_release.hpp)
+	element_base* flag_designer_window = nullptr;  // its flag designer and flag library (gui_custom_flags.hpp)
+	element_base* flag_library_window = nullptr;
 	element_base* search_window = nullptr;
 	element_base* ledger_window = nullptr;
 	element_base* r_ledger_window = nullptr; // end screen ledger window

@@ -57,6 +57,7 @@ struct user_settings_s {
 	bool bind_tooltip_mouse = true;
 	bool unit_disband_confirmation = false;
 	bool use_classic_fonts = true; // vanilla build: Victoria 2's own bitmap fonts by default
+	char custom_font[64] = { 0 };   // a font of alice_extras/fonts used instead of the language's (classic fonts off)
 	bool left_mouse_click_hold_and_release = false;
 	bool outliner_views[14] = {true, true, true, true, true, true, true, true, true, true, true, true, true, true};
 	uint8_t self_message_settings[int32_t(sys::message_setting_type::count)] = {

@@ -1,4 +1,5 @@
 // BEGIN prelude
+#include "gui_font_picker.hpp" // Options -> Graphics -> Font
 // END
 
 namespace alice_ui {
@@ -4258,27 +4259,15 @@ bool main_menu_graphics_railroad_label_t::button_action(sys::state& state) noexc
 void main_menu_graphics_fonts_label_t::on_update(sys::state& state) noexcept {
 	main_menu_graphics_t& graphics = *((main_menu_graphics_t*)(parent)); 
 // BEGIN graphics::fonts_label::update
-	set_active(state, state.user_settings.use_classic_fonts);
+	// vanilla build: the "Font" option, opening the list of fonts (Victoria 2, Project Alice, alice_extras/fonts)
+	set_text(state, text::produce_simple_string(state, "vanilla_font_option") + ": " + ui::current_font_name(state));
+	set_active(state, false);
 // END
 }
 bool main_menu_graphics_fonts_label_t::button_action(sys::state& state) noexcept {
 	main_menu_graphics_t& graphics = *((main_menu_graphics_t*)(parent)); 
 // BEGIN graphics::fonts_label::lbutton_action
-	state.user_settings.use_classic_fonts = !state.user_settings.use_classic_fonts;
-
-	window::change_cursor(state, window::cursor_type::busy);
-
-	state.ui_state.for_each_root([&](ui::element_base& elm) {
-		elm.impl_on_reset_text(state);
-	});
-
-	state.province_ownership_changed.store(true, std::memory_order::release); //update map
-	state.game_state_updated.store(true, std::memory_order::release); //update ui
-	state.ui_state.tooltip->set_visible(state, false);
-	state.ui_state.last_tooltip = nullptr;
-	window::change_cursor(state, window::cursor_type::normal_cancel_busy);
-
-	state.user_setting_changed = true;
+	ui::open_font_picker(state, this);
 // END
 	return true;
 }

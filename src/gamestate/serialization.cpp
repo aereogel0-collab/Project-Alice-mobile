@@ -869,6 +869,11 @@ uint8_t const* read_save_section(uint8_t const* ptr_in, uint8_t const* section_e
 		std::byte const* start = reinterpret_cast<std::byte const*>(ptr_in);
 		state.world.deserialize(start, reinterpret_cast<std::byte const*>(section_end), loaded, loadmask);
 	}
+	// saves from before custom satellite flags (same save version): no designer/library flags
+	if(!loaded.nation_custom_flag) {
+		for(auto n : state.world.in_nation)
+			n.set_custom_flag(sys::custom_flag_design{});
+	}
 	return section_end;
 }
 

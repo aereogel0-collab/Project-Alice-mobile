@@ -10,29 +10,9 @@
 #include "simple_fs.hpp"
 #include "map_modes.hpp"
 #include "culture.hpp"
+#include "gui_custom_flags.hpp"
 
 namespace ui {
-
-inline void custom_release_refresh(sys::state& state) {
-	if(state.ui_state.custom_release_root)
-		state.ui_state.custom_release_root->impl_on_update(state);
-}
-
-inline void custom_release_click_sound(sys::state& state) {
-	sound::play_interface_sound(state, sound::get_click_sound(state), state.user_settings.interface_volume * state.user_settings.master_volume);
-}
-
-inline void custom_release_frame(sys::state& state, float x, float y, float w, float h, float t, float r, float g, float b) {
-	ogl::render_colored_rect(state, x, y, w, t, r, g, b, ui::rotation::upright, false, false);
-	ogl::render_colored_rect(state, x, y + h - t, w, t, r, g, b, ui::rotation::upright, false, false);
-	ogl::render_colored_rect(state, x, y, t, h, r, g, b, ui::rotation::upright, false, false);
-	ogl::render_colored_rect(state, x + w - t, y, t, h, r, g, b, ui::rotation::upright, false, false);
-}
-
-inline void custom_release_fill(sys::state& state, float x, float y, float w, float h, uint32_t c) {
-	ogl::render_colored_rect(state, x, y, w, h, float(c & 0xFF) / 255.0f, float((c >> 8) & 0xFF) / 255.0f,
-		float((c >> 16) & 0xFF) / 255.0f, ui::rotation::upright, false, false);
-}
 
 // the colour a palette tap paints: map colour or one of the flag's three colours
 inline uint32_t& custom_release_target_color(uint8_t target) {
@@ -57,18 +37,6 @@ inline std::string custom_release_problem(sys::state& state) {
 		return text::produce_simple_string(state, "vanilla_custom_err_provinces");
 	return std::string{};
 }
-
-class custom_release_key_text : public simple_text_element_base {
-public:
-	std::string_view key;
-	void on_create(sys::state& state) noexcept override {
-		simple_text_element_base::on_create(state);
-		black_text = false;
-	}
-	void on_update(sys::state& state) noexcept override {
-		set_text(state, text::produce_simple_string(state, key));
-	}
-};
 
 class custom_release_title : public simple_text_element_base {
 public:
@@ -149,6 +117,7 @@ public:
 			map_mode::set_map_mode(state, map_mode::mode::custom_release_select);
 		} else {
 			draft.data.design.flag_copy_of = 0; // painting the flag: back to the pattern
+			draft.data.flag.mode = 0;
 			draft.picking_flag = false;
 		}
 		custom_release_click_sound(state);
@@ -164,33 +133,38 @@ public:
 	}
 };
 
-// the flag as it will look: the copied country's flag, or the pattern in the chosen colours
+// the flag as it will look: designer or library flag, the copied country's flag, or the pattern in its colours
 class custom_release_flag_preview : public element_base {
 	GLuint texture = 0;
-	uint64_t texture_key = ~uint64_t(0);
+	uint64_t texture_key = 0;
 public:
 	~custom_release_flag_preview() {
-		if(texture)
-			glDeleteTextures(1, &texture);
+		custom_flags_delete(texture);
 	}
 	void render(sys::state& state, int32_t x, int32_t y) noexcept override {
 		auto const& d = nations::custom::draft.data.design;
+		auto const& f = nations::custom::draft.data.flag;
 		GLuint handle = 0;
-		if(d.flag_copy_of) {
+		if(f.mode == 0 && d.flag_copy_of) {
 			auto copied = dcon::national_identity_id(dcon::national_identity_id::value_base_t(d.flag_copy_of - 1));
 			if(state.world.national_identity_is_valid(copied))
 				handle = ogl::get_flag_handle(state, copied, culture::get_current_flag_type(state, copied));
 		} else {
-			uint64_t key = uint64_t(d.flag_pattern);
-			for(auto c : d.flag_colors)
-				key = key * 0x1000193ull ^ c;
+			auto const key = custom_flags_key(d, f);
 			if(key != texture_key || !texture) {
-				if(texture)
-					glDeleteTextures(1, &texture);
-				auto pixels = nations::custom::paint_flag(d);
-				texture = ogl::make_gl_texture(pixels.data(), uint32_t(nations::custom::flag_width), uint32_t(nations::custom::flag_height), 4);
-				if(texture)
-					ogl::set_gltex_parameters(texture, GL_TEXTURE_2D, GL_LINEAR_MIPMAP_NEAREST, GL_CLAMP_TO_EDGE);
+				custom_flags_delete(texture);
+				nations::custom_flags::image img;
+				if(f.mode == 1)
+					img = nations::custom_flags::compose(state, f);
+				else if(f.mode == 2)
+					img = nations::custom_flags::library_picture(state, f.library_flag);
+				if(!img.valid()) {
+					auto pixels = nations::custom::paint_flag(d);
+					img.w = nations::custom::flag_width;
+					img.h = nations::custom::flag_height;
+					img.rgba.assign(pixels.begin(), pixels.end());
+				}
+				texture = custom_flags_upload(img);
 				texture_key = key;
 			}
 			handle = texture;
@@ -220,8 +194,11 @@ inline void custom_release_cycle_party(sys::state& state, int32_t step) {
 
 inline void custom_release_cycle_pattern(sys::state& state, int32_t step) {
 	auto& d = nations::custom::draft.data.design;
+	auto& f = nations::custom::draft.data.flag;
 	int32_t const n = int32_t(nations::custom::flag_pattern::count);
-	if(d.flag_copy_of) // leaving the copied flag: back to the current pattern
+	if(f.mode != 0) // leaving the designer or library flag: back to the current pattern
+		f.mode = 0;
+	else if(d.flag_copy_of) // leaving the copied flag: back to the current pattern
 		d.flag_copy_of = 0;
 	else
 		d.flag_pattern = uint8_t((int32_t(d.flag_pattern) + step + n) % n);
@@ -266,7 +243,12 @@ class custom_release_pattern_name : public custom_release_key_text {
 public:
 	void on_update(sys::state& state) noexcept override {
 		auto const& d = nations::custom::draft.data.design;
-		if(d.flag_copy_of)
+		auto const& f = nations::custom::draft.data.flag;
+		if(f.mode == 1)
+			set_text(state, text::produce_simple_string(state, "vanilla_flag_designed"));
+		else if(f.mode == 2)
+			set_text(state, text::produce_simple_string(state, "vanilla_flag_from_library"));
+		else if(d.flag_copy_of)
 			set_text(state, text::produce_simple_string(state, "vanilla_custom_pattern_copied"));
 		else
 			set_text(state, text::produce_simple_string(state, "vanilla_custom_pattern_" + std::to_string(int32_t(d.flag_pattern))));
@@ -278,6 +260,29 @@ public:
 		custom_release_click_sound(state);
 		custom_release_cycle_pattern(state, 1);
 		return message_result::consumed;
+	}
+};
+
+// "Design flag" and "Search more" need the add-on assets in alice_extras/
+template<bool Library>
+class custom_release_extras_button : public button_element_base {
+public:
+	void on_update(sys::state& state) noexcept override {
+		disabled = Library ? !nations::custom_flags::library_available(state) : !nations::custom_flags::editor_available(state);
+	}
+	tooltip_behavior has_tooltip(sys::state& state) noexcept override {
+		return disabled ? tooltip_behavior::variable_tooltip : tooltip_behavior::no_tooltip;
+	}
+	void update_tooltip(sys::state& state, int32_t x, int32_t y, text::columnar_layout& contents) noexcept override {
+		auto box = text::open_layout_box(contents, 0);
+		text::add_to_layout_box(state, contents, box, text::produce_simple_string(state, "vanilla_flag_missing_extras"), text::text_color::red);
+		text::close_layout_box(contents, box);
+	}
+	void button_action(sys::state& state) noexcept override {
+		if(Library)
+			open_flag_library(state);
+		else
+			open_flag_designer(state);
 	}
 };
 
@@ -296,6 +301,13 @@ public:
 		if(draft.picking_flag) {
 			color = text::text_color::yellow;
 			set_text(state, text::produce_simple_string(state, "vanilla_custom_tap_country"));
+		} else if(draft.data.flag.mode == 2) {
+			color = text::text_color::white;
+			auto const* e = nations::custom_flags::find_library(state, draft.data.flag.library_flag);
+			nations::custom_flags::refresh_library_names(state);
+			set_text(state, text::produce_simple_string(state, "vanilla_flag_from_library") + ": " + (e ? e->display : std::string("?")));
+		} else if(draft.data.flag.mode == 1) {
+			set_text(state, std::string{});
 		} else if(draft.data.design.flag_copy_of) {
 			color = text::text_color::white;
 			auto copied = dcon::national_identity_id(dcon::national_identity_id::value_base_t(draft.data.design.flag_copy_of - 1));
@@ -360,7 +372,7 @@ public:
 			sw->index = i;
 			add(std::move(sw), int16_t(34 + (i % 8) * 55), int16_t(254 + (i / 8) * 30), 48, 26);
 		}
-		add(std::make_unique<custom_release_flag_preview>(), 45, 390, 105, 70);
+		add(std::make_unique<custom_release_flag_preview>(), 45, 386, 105, 70);
 	}
 
 	// a fresh design each time the scene opens
@@ -417,6 +429,10 @@ public:
 			return make_element_by_type<custom_release_pattern_name>(state, id);
 		} else if(name == "copy_flag") {
 			return make_element_by_type<custom_release_copy_flag_button>(state, id);
+		} else if(name == "design_flag") {
+			return make_element_by_type<custom_release_extras_button<false>>(state, id);
+		} else if(name == "search_flags") {
+			return make_element_by_type<custom_release_extras_button<true>>(state, id);
 		} else if(name == "copy_status") {
 			return make_element_by_type<custom_release_copy_status>(state, id);
 		} else if(name == "cancel") {
@@ -433,6 +449,10 @@ inline void start_custom_release(sys::state& state) {
 	if(!state.ui_state.custom_release_root || !state.ui_state.custom_release_window)
 		return;
 	nations::custom::begin_draft(state);
+	if(state.ui_state.flag_designer_window)
+		state.ui_state.flag_designer_window->set_visible(state, false);
+	if(state.ui_state.flag_library_window)
+		state.ui_state.flag_library_window->set_visible(state, false);
 	game_scene::switch_scene(state, game_scene::scene_id::in_game_custom_release);
 	static_cast<custom_release_window*>(state.ui_state.custom_release_window)->open(state);
 }

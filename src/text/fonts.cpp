@@ -6,6 +6,7 @@
 #include "freetype/ftoutln.h"
 
 #include "fonts.hpp"
+#include "custom_flags.hpp"
 #include "parsers.hpp"
 #include "simple_fs.hpp"
 #include "system_state.hpp"
@@ -330,21 +331,29 @@ void font_manager::change_locale(sys::state& state, dcon::locale_id l) {
 	
 	state.world.locale_set_resolved_language(l, hb_language_from_string(localename_sv.data(), int(end_language)));
 
-	{
-		auto f = state.world.locale_get_body_font(l);
-		std::string fname((char const*)f.begin(), (char const*)f.end());
-		font* resolved = nullptr;
-		uint16_t count = 0;
+	// The chosen font of the options (alice_extras/fonts) replaces the language's own when the classic Victoria 2
+	// fonts are off; a missing file falls back to the language's font.
+	std::string const extra_font = (!state.user_settings.use_classic_fonts && state.user_settings.custom_font[0])
+		? std::string(state.user_settings.custom_font, strnlen(state.user_settings.custom_font, sizeof(state.user_settings.custom_font)))
+		: std::string{};
+	std::vector<char> extra_bytes;
+	if(!extra_font.empty())
+		extra_bytes = nations::custom_flags::font_file(state, extra_font);
+	bool const use_extra = !extra_bytes.empty();
 
+	// index of the font in font_array, loading it the first time
+	auto resolve = [&](std::string const& language_font) -> uint16_t {
+		std::string const fname = use_extra ? "alice_extras/fonts/" + extra_font : language_font;
+		uint16_t count = 0;
 		for(auto& fnt : font_array) {
-			if(fnt.file_name == fname) {
-				resolved = &fnt;
-				break;
-			}
+			if(fnt.file_name == fname)
+				return count;
 			++count;
 		}
-
-		if(!resolved) {
+		font_array.emplace_back();
+		if(use_extra) {
+			load_font(font_array.back(), extra_bytes.data(), uint32_t(extra_bytes.size()));
+		} else {
 			auto r = simple_fs::get_root(state.common_fs);
 			auto assets = simple_fs::open_directory(r, NATIVE("assets"));
 			auto fonts = simple_fs::open_directory(assets, NATIVE("fonts"));
@@ -352,78 +361,24 @@ void font_manager::change_locale(sys::state& state, dcon::locale_id l) {
 			if(!ff) {
 				std::abort();
 			}
-
-			font_array.emplace_back();
 			auto content = simple_fs::view_contents(*ff);
 			load_font(font_array.back(), content.data, content.file_size);
-			font_array.back().file_name = fname;
-			resolved = &(font_array.back());
 		}
+		font_array.back().file_name = fname;
+		return count;
+	};
+	auto font_name = [&](auto const& f) {
+		return std::string((char const*)f.begin(), (char const*)f.end());
+	};
 
-		state.world.locale_set_resolved_body_font(l, count);
-	}
+	state.world.locale_set_resolved_body_font(l, resolve(font_name(state.world.locale_get_body_font(l))));
+	state.world.locale_set_resolved_header_font(l, resolve(font_name(state.world.locale_get_header_font(l))));
 	{
-		auto f = state.world.locale_get_header_font(l);
-		std::string fname((char const*)f.begin(), (char const*)f.end());
-		font* resolved = nullptr;
-		uint16_t count = 0;
-
-		for(auto& fnt : font_array) {
-			if(fnt.file_name == fname) {
-				resolved = &fnt;
-				break;
-			}
-			++count;
-		}
-
-		if(!resolved) {
-			auto r = simple_fs::get_root(state.common_fs);
-			auto assets = simple_fs::open_directory(r, NATIVE("assets"));
-			auto fonts = simple_fs::open_directory(assets, NATIVE("fonts"));
-			auto ff = simple_fs::open_file(fonts, simple_fs::utf8_to_native(fname));
-			if(!ff) {
-				std::abort();
-			}
-
-			font_array.emplace_back();
-			auto content = simple_fs::view_contents(*ff);
-			load_font(font_array.back(), content.data, content.file_size);
-			font_array.back().file_name = fname;
-			resolved = &(font_array.back());
-		}
-
-		state.world.locale_set_resolved_header_font(l, count);
-	}
-	{
-		auto f = state.world.locale_get_map_font(l);
-		std::string fname((char const*)f.begin(), (char const*)f.end());
-		font* resolved = nullptr;
-		uint16_t count = 0;
-
-		for(auto& fnt : font_array) {
-			if(fnt.file_name == fname) {
-				resolved = &fnt;
-				break;
-			}
-			++count;
-		}
-
-		if(!resolved) {
-			auto r = simple_fs::get_root(state.common_fs);
-			auto assets = simple_fs::open_directory(r, NATIVE("assets"));
-			auto fonts = simple_fs::open_directory(assets, NATIVE("fonts"));
-			auto ff = simple_fs::open_file(fonts, simple_fs::utf8_to_native(fname));
-			if(!ff) {
-				std::abort();
-			}
-
-			font_array.emplace_back();
-			auto content = simple_fs::view_contents(*ff);
-			load_font(font_array.back(), content.data, content.file_size);
-			font_array.back().file_name = fname;
-			resolved = &(font_array.back());
-		}
-		{
+		auto const fname = font_name(state.world.locale_get_map_font(l));
+		auto const index = resolve(fname);
+		if(use_extra) {
+			mfont.load_font(ft_library, extra_bytes.data(), uint32_t(extra_bytes.size()));
+		} else {
 			auto r = simple_fs::get_root(state.common_fs);
 			auto assets = simple_fs::open_directory(r, NATIVE("assets"));
 			auto fonts = simple_fs::open_directory(assets, NATIVE("fonts"));
@@ -434,7 +389,7 @@ void font_manager::change_locale(sys::state& state, dcon::locale_id l) {
 			auto content = simple_fs::view_contents(*ff);
 			mfont.load_font(ft_library, content.data, content.file_size);
 		}
-		state.world.locale_set_resolved_map_font(l, count);
+		state.world.locale_set_resolved_map_font(l, index);
 	}
 
 	state.reset_locale_pool();

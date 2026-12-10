@@ -1463,6 +1463,10 @@ void custom_release_province_tapped(sys::state& state) {
 	auto prov = state.map_state.selected_province;
 	if(!prov)
 		return;
+	// the flag designer or library is open: the map around it does nothing
+	if((state.ui_state.flag_designer_window && state.ui_state.flag_designer_window->is_visible())
+		|| (state.ui_state.flag_library_window && state.ui_state.flag_library_window->is_visible()))
+		return;
 	auto& draft = nations::custom::draft;
 	if(draft.picking_flag) {
 		// copies the flag of the country owning the tapped land
@@ -1470,6 +1474,7 @@ void custom_release_province_tapped(sys::state& state) {
 		auto ident = state.world.nation_get_identity_from_identity_holder(owner);
 		if(owner && ident && !nations::custom::is_custom(state, ident)) {
 			draft.data.design.flag_copy_of = uint16_t(ident.index() + 1);
+			draft.data.flag.mode = 0;
 			draft.picking_flag = false;
 			sound::play_interface_sound(state, sound::get_click_sound(state), state.user_settings.interface_volume * state.user_settings.master_volume);
 		}
@@ -1491,7 +1496,18 @@ void custom_release_hotkeys(sys::state& state, sys::virtual_key keycode, sys::ke
 	if(state.ui_state.custom_release_root->impl_on_key_down(state, keycode, mod) != ui::message_result::consumed) {
 		state.map_state.on_key_down(keycode, mod);
 		if(keycode == sys::virtual_key::ESCAPE) {
-			if(nations::custom::draft.picking_flag) {
+			auto* designer = state.ui_state.flag_designer_window;
+			auto* library = state.ui_state.flag_library_window;
+			if((designer && designer->is_visible()) || (library && library->is_visible())) {
+				// back from the flag designer or library to the panel, without changes
+				if(designer)
+					designer->set_visible(state, false);
+				if(library)
+					library->set_visible(state, false);
+				if(state.ui_state.custom_release_window)
+					state.ui_state.custom_release_window->set_visible(state, true);
+				state.ui_state.custom_release_root->impl_on_update(state);
+			} else if(nations::custom::draft.picking_flag) {
 				nations::custom::draft.picking_flag = false;
 				state.ui_state.custom_release_root->impl_on_update(state);
 			} else {
