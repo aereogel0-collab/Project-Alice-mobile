@@ -210,21 +210,28 @@ public:
 	}
 };
 
+// the pickers made so far, one per root (in game, lobby); the build has no RTTI, so they are found by pointer
+inline std::vector<std::pair<element_base*, element_base*>> font_pickers;
+
 // opens the font list over the window that asked for it (the options' graphics page)
 inline void open_font_picker(sys::state& state, element_base* from) {
 	element_base* root = from;
 	while(root && root->parent)
 		root = root->parent;
-	auto* container = dynamic_cast<container_base*>(root);
-	if(!container)
+	if(!root)
 		return;
 	font_picker.choices = font_choices(state);
 	font_picker.first = 0;
-	font_picker_window* picker = nullptr;
-	for(auto& c : container->children) {
-		if(auto* p = dynamic_cast<font_picker_window*>(c.get())) {
-			picker = p;
-			break;
+	element_base* picker = nullptr;
+	for(auto& [r, p] : font_pickers) {
+		if(r != root)
+			continue;
+		// still one of the root's windows?
+		for(int32_t i = 0; auto* c = root->get_child_by_index(state, i); ++i) {
+			if(c == p) {
+				picker = p;
+				break;
+			}
 		}
 	}
 	if(!picker) {
@@ -234,10 +241,12 @@ inline void open_font_picker(sys::state& state, element_base* from) {
 			return;
 		auto window = make_element_by_type<font_picker_window>(state, it->second.definition);
 		picker = window.get();
-		container->add_child_to_front(std::move(window));
+		root->add_child_to_front(std::move(window));
+		std::erase_if(font_pickers, [&](auto const& e) { return e.first == root; });
+		font_pickers.emplace_back(root, picker);
 	}
 	picker->set_visible(state, true);
-	container->move_child_to_front(picker);
+	root->move_child_to_front(picker);
 	picker->impl_on_update(state);
 }
 
