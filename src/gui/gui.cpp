@@ -1153,6 +1153,15 @@ void unit_counter_window::update_province_data(sys::state& state, dcon::province
 
 
 void unit_counter_window::update_text(sys::state& state, dcon::province_id prov, text::layout_base::rtl_status rtl) noexcept {
+	// after a font change the cached numbers hold the old font's glyphs: forget them all so they are laid out again
+	if(cached_font_generation != state.font_generation) {
+		cached_font_generation = state.font_generation;
+		float const unset = -1.0e30f;
+		std::fill(strength_cache.begin(), strength_cache.end(), unset);
+		std::fill(strength_right_cache.begin(), strength_right_cache.end(), unset);
+		std::fill(casualties_cache.begin(), casualties_cache.end(), unset);
+		std::fill(casualties_right_cache.begin(), casualties_right_cache.end(), unset);
+	}
 	auto& params = display_cache[prov.index()];
 
 	{

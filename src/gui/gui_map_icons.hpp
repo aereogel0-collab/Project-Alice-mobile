@@ -688,6 +688,8 @@ public:
 	bool lack_of_movement_hypothesis = false;
 	float decaying_max_shift = 0.f;
 
+	uint32_t cached_font_generation = 0; // the cached texts below were laid out with these fonts
+
 	void update_province_data(sys::state& state, dcon::province_id prov) noexcept;
 	void update_text(sys::state& state, dcon::province_id prov, text::layout_base::rtl_status rtl) noexcept;
 

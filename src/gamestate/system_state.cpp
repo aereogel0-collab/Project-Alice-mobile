@@ -1364,6 +1364,11 @@ void state::apply_font_change() {
 	ui_state.for_each_root([&](ui::element_base& elm) {
 		elm.impl_on_reset_text(*this);
 	});
+	// the map's own layers (unit counters, colonisation icons) are not among the roots above
+	for(auto* extra : { ui_state.units_root.get(), ui_state.unit_counter_box.get(), ui_state.colonization_icons_root.get() }) {
+		if(extra)
+			extra->impl_on_reset_text(*this);
+	}
 	province_ownership_changed.store(true, std::memory_order::release); // map labels from the reloaded texts
 	game_state_updated.store(true, std::memory_order::release);
 	if(ui_state.tooltip)
