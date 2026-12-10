@@ -773,12 +773,8 @@ void state::render() { // called to render the frame may (and should) delay retu
 		|| map_state.map_labels_current_state == map::map_labels_state::update;
 
 	// Options -> Graphics -> Font: the new fonts, once the label thread and the game tick are out of the way
-	if(font_change_request.pending && !map_labels_busy) {
+	if(font_change_request.pending && !map_labels_busy)
 		apply_font_change();
-		// labels made with the old font and not shown yet: make them again
-		if(!font_change_request.pending && map_state.map_labels_current_state != map::map_labels_state::idle)
-			map_state.map_labels_current_state = map::map_labels_state::generate_text;
-	}
 
 	// custom satellites: names, colours and flags from their saved designs (after a release or a load); the names go
 	// into the locale text
@@ -1368,7 +1364,7 @@ void state::apply_font_change() {
 	ui_state.for_each_root([&](ui::element_base& elm) {
 		elm.impl_on_reset_text(*this);
 	});
-	province_ownership_changed.store(true, std::memory_order::release); // map labels in the new font
+	province_ownership_changed.store(true, std::memory_order::release); // map labels from the reloaded texts
 	game_state_updated.store(true, std::memory_order::release);
 	if(ui_state.tooltip)
 		ui_state.tooltip->set_visible(*this, false);

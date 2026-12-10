@@ -314,6 +314,7 @@ public:
 	FT_Library ft_library;
 private:
 	std::vector<font> font_array;
+	std::string map_font_file; // file of the loaded map font (mfont)
 	dcon::locale_id current_locale;
 public:
 	map_font mfont;
