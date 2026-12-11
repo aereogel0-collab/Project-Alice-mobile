@@ -2163,8 +2163,9 @@ void create_free_trade_agreement_both_ways(sys::state& state, dcon::nation_id to
 	state.world.unilateral_relationship_set_no_tariffs_until(rel_2, enddt);
 
 	notification::post(state, notification::message{
-		[source = from, target = to](sys::state& state, text::layout_base& contents) {
+		[source = from, target = to, enddt](sys::state& state, text::layout_base& contents) {
 			text::add_line(state, contents, "msg_free_trade_agreement_signed", text::variable_type::x, target, text::variable_type::y, source);
+			text::add_line(state, contents, "vanilla_free_trade_until", text::variable_type::date, enddt);
 		},
 		"msg_free_trade_agreement_signed_title",
 		to, from, dcon::nation_id{},

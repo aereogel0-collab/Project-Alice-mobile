@@ -1161,8 +1161,8 @@ public:
 			if(asker == target)
 				text::add_line_with_condition(state, contents, "ally_explain_1", false);
 
-			if(state.defines.alliance_diplomatic_cost > 0) {
-				text::add_line_with_condition(state, contents, "ally_explain_2", state.world.nation_get_diplomatic_points(state.local_player_nation) >= state.defines.alliance_diplomatic_cost, text::variable_type::x, int64_t(state.defines.alliance_diplomatic_cost));
+			if(state.defines.askmilaccess_diplomatic_cost > 0) { // what asking really costs
+				text::add_line_with_condition(state, contents, "ally_explain_2", state.world.nation_get_diplomatic_points(state.local_player_nation) >= state.defines.askmilaccess_diplomatic_cost, text::variable_type::x, int64_t(state.defines.askmilaccess_diplomatic_cost));
 			}
 			auto rel = state.world.get_diplomatic_relation_by_diplomatic_pair(target, state.local_player_nation);
 			text::add_line_with_condition(state, contents, "ally_explain_4", !state.world.nation_get_is_great_power(asker) || !state.world.nation_get_is_great_power(target) || state.current_crisis_state == sys::crisis_state::inactive);
@@ -1199,7 +1199,8 @@ public:
 
 			if(!state.world.nation_get_is_player_controlled(target)) {
 				diplomatic_message::message m;
-				m.type = diplomatic_message::type::alliance_request;
+				std::memset(&m, 0, sizeof(m));
+				m.type = diplomatic_message::type::free_trade_agreement;
 				m.from = state.local_player_nation;
 				m.to = target;
 

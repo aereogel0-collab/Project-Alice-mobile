@@ -136,6 +136,14 @@ void decline(sys::state& state, message const& m) {
 	case type::state_transfer:
 		break;
 	case type::free_trade_agreement:
+		notification::post(state, notification::message{
+			[source = m.from, target = m.to](sys::state& state, text::layout_base& contents) {
+				text::add_line(state, contents, "vanilla_free_trade_declined", text::variable_type::x, target, text::variable_type::y, source);
+			},
+			"vanilla_free_trade_declined_title",
+			m.to, m.from, dcon::nation_id{},
+			sys::message_base_type::free_trade_agreement, dcon::province_id{ }
+		});
 		break;
 	}
 }

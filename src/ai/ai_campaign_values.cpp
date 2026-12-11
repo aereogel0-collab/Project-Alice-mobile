@@ -167,12 +167,32 @@ bool does_have_naval_supremacy(sys::state& state, dcon::nation_id n, dcon::natio
 	return true;
 }
 
+// Free trade agreements (only players ask for them): never with their rival; always for a country in the asker's
+// sphere; with an ally when relations are not negative; otherwise only with relations of 100 or more.
+constexpr float free_trade_relations_needed = 100.0f;
+
 bool ai_will_accept_free_trade(sys::state& state, dcon::nation_id target, dcon::nation_id from) {
-	return false;
+	if(state.world.nation_get_ai_rival(target) == from)
+		return false;
+	if(state.world.nation_get_in_sphere_of(target) == from)
+		return true;
+	auto rel = state.world.get_diplomatic_relation_by_diplomatic_pair(target, from);
+	float const value = rel ? state.world.diplomatic_relation_get_value(rel) : 0.0f;
+	if(rel && state.world.diplomatic_relation_get_are_allied(rel) && value >= 0.0f)
+		return true;
+	return value >= free_trade_relations_needed;
 }
 
 void explain_ai_trade_agreement_reasons(sys::state& state, dcon::nation_id target, text::layout_base& contents, int32_t indent) {
-	text::add_line_with_condition(state, contents, "never", false, indent + 15);
+	auto const from = state.local_player_nation;
+	auto rel = state.world.get_diplomatic_relation_by_diplomatic_pair(target, from);
+	float const value = rel ? state.world.diplomatic_relation_get_value(rel) : 0.0f;
+	bool const allied = rel && state.world.diplomatic_relation_get_are_allied(rel);
+	text::add_line_with_condition(state, contents, "vanilla_ai_trade_not_rival", state.world.nation_get_ai_rival(target) != from, indent + 15);
+	text::add_line(state, contents, "vanilla_ai_trade_any_of", indent + 15);
+	text::add_line_with_condition(state, contents, "vanilla_ai_trade_sphere", state.world.nation_get_in_sphere_of(target) == from, indent + 30);
+	text::add_line_with_condition(state, contents, "vanilla_ai_trade_ally", allied && value >= 0.0f, indent + 30);
+	text::add_line_with_condition(state, contents, "vanilla_ai_trade_relations", value >= free_trade_relations_needed, text::variable_type::x, int64_t(free_trade_relations_needed), indent + 30);
 }
 
 bool ai_will_grant_access(sys::state& state, dcon::nation_id target, dcon::nation_id from) {

@@ -2309,3 +2309,11 @@ vanilla_goto_capital;Capital
 vanilla_goto_army;Next army
 vanilla_goto_fleet;Next fleet
 vanilla_goto_battle;Next battle
+vanilla_ai_trade_not_rival;They are not our rivals
+vanilla_ai_trade_any_of;And one of these:
+vanilla_ai_trade_sphere;They are in our sphere of influence
+vanilla_ai_trade_ally;We are allies (relations not negative)
+vanilla_ai_trade_relations;Relations of at least $x$
+vanilla_free_trade_declined_title;Free trade agreement refused
+vanilla_free_trade_declined;$x$ has refused a free trade agreement with $y$.
+vanilla_free_trade_until;The agreement lasts until $date$.

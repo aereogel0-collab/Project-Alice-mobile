@@ -1291,3 +1291,11 @@ vanilla_goto_capital;Capital
 vanilla_goto_army;Siguiente ejército
 vanilla_goto_fleet;Siguiente flota
 vanilla_goto_battle;Siguiente batalla
+vanilla_ai_trade_not_rival;No somos sus rivales
+vanilla_ai_trade_any_of;Y una de estas:
+vanilla_ai_trade_sphere;Están en nuestra esfera de influencia
+vanilla_ai_trade_ally;Somos aliados (relaciones no negativas)
+vanilla_ai_trade_relations;Relaciones de al menos $x$
+vanilla_free_trade_declined_title;Tratado de libre comercio rechazado
+vanilla_free_trade_declined;$x$ ha rechazado un tratado de libre comercio con $y$.
+vanilla_free_trade_until;El tratado dura hasta el $date$.

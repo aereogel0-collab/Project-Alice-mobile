@@ -218,6 +218,11 @@ void process_dialog_boxes(sys::state& state) {
 		auto base_type = c6->type;
 		auto setting_types = sys::message_setting_map[int32_t(base_type)];
 		uint8_t settings_bits = 0;
+		// trade agreements have no setting of their own: show the ones about the player (signed, refused, revoked)
+		if((base_type == sys::message_base_type::free_trade_agreement || base_type == sys::message_base_type::trade_rights_revoked)
+			&& state.local_player_nation && (c6->source == state.local_player_nation || c6->target == state.local_player_nation)) {
+			settings_bits |= sys::message_response::standard_popup;
+		}
 		if(setting_types.source != sys::message_setting_type::count) {
 			if(c6->source == state.local_player_nation) {
 				settings_bits |= state.user_settings.self_message_settings[int32_t(setting_types.source)];
