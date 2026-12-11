@@ -157,18 +157,13 @@ budget_spending_details estimate_budget_detailed(sys::state& state, dcon::nation
 		+ subsidy_budget
 		+ construction_budget_before_refund
 		+ stockpile_budget_before_refund
-		+ construction_budget_before_refund
 		+ naval_budget_before_refund
 		+ land_budget_before_refund;
 
+	// as the daily spending does (economy.cpp): what is left after administration is shared out
 	auto scale = 1.f;
-	if(total > available_funds) {
-		auto divisor = (available_funds - admin_budget);
-		if(divisor == 0.f) {
-			scale = 0.f;
-		} else {
-			scale = (available_funds - admin_budget) / divisor;
-		}
+	if(total + admin_budget > available_funds) {
+		scale = total > 0.f ? (available_funds - admin_budget) / total : 1.f;
 	}
 
 	scale = std::clamp(scale, 0.f, 1.f);

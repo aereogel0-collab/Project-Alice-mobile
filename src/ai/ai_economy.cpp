@@ -749,11 +749,10 @@ void update_player_logistics(sys::state& state) {
 	}
 }
 
-void update_budget(sys::state& state, bool presim) {
-	concurrency::parallel_for(uint32_t(0), state.world.nation_size(), [&](uint32_t i) {
-		dcon::nation_id nid{ dcon::nation_id::value_base_t(i) };
+// one nation's budget settings, as the AI sets them (also the budget screen's "Balance budget" for a player)
+void update_budget_of(sys::state& state, dcon::nation_id nid, bool presim) {
 		auto n = fatten(state.world, nid);
-		if(n.get_is_player_controlled() || n.get_owned_province_count() == 0)
+		if(n.get_owned_province_count() == 0)
 			return;
 
 		// current stockpiles roughly correspond to current income
@@ -959,6 +958,14 @@ void update_budget(sys::state& state, bool presim) {
 		n.set_overseas_spending(int8_t(overseas_max_ratio));
 
 		economy::bound_budget_settings(state, n);
+}
+
+void update_budget(sys::state& state, bool presim) {
+	concurrency::parallel_for(uint32_t(0), state.world.nation_size(), [&](uint32_t i) {
+		dcon::nation_id nid{ dcon::nation_id::value_base_t(i) };
+		if(state.world.nation_get_is_player_controlled(nid))
+			return;
+		update_budget_of(state, nid, presim);
 	});
 }
 

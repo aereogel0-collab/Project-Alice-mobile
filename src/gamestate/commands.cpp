@@ -14,6 +14,7 @@
 #include "rebels.hpp"
 #include "triggers.hpp"
 #include "ai.hpp"
+#include "ai_economy.hpp"
 #include "gui_console.hpp"
 #include "network.hpp"
 #include "economy_government.hpp"
@@ -4683,6 +4684,43 @@ bool can_custom_release(sys::state& state, dcon::nation_id source, nations::cust
 	return nations::custom::can_release(state, source, data);
 }
 
+// budget screen "Balance budget": the taxes and spending the AI would pick for this country (tariffs stay as they are)
+void balance_budget(sys::state& state, dcon::nation_id source) {
+	command_data p{ command_type::balance_budget, state.local_player_id };
+	auto data = loan_data{ 0.0f }; // no payload needed
+	p << data;
+	add_to_command_queue(state, p);
+}
+bool can_balance_budget(sys::state& state, dcon::nation_id source) {
+	return source && state.world.nation_get_owned_province_count(source) > 0;
+}
+void execute_balance_budget(sys::state& state, dcon::nation_id source) {
+	// kept as the player set them: tariffs and how much the armies, fleets and constructions may consume
+	auto n = fatten(state.world, source);
+	auto const tariffs_import = n.get_tariffs_import();
+	auto const tariffs_export = n.get_tariffs_export();
+	auto const land_supply = n.get_land_supply_consumption();
+	auto const land_reinforcement = n.get_land_reinforcement_consumption();
+	auto const naval_supply = n.get_naval_supply_consumption();
+	auto const naval_reinforcement = n.get_naval_reinforcement_consumption();
+	auto const army_construction = n.get_army_construction_consumption();
+	auto const navy_construction = n.get_navy_construction_consumption();
+	auto const factory_construction = n.get_factory_construction_consumption();
+	auto const building_construction = n.get_building_construction_consumption();
+	ai::update_budget_of(state, source, false);
+	n.set_tariffs_import(tariffs_import);
+	n.set_tariffs_export(tariffs_export);
+	n.set_land_supply_consumption(land_supply);
+	n.set_land_reinforcement_consumption(land_reinforcement);
+	n.set_naval_supply_consumption(naval_supply);
+	n.set_naval_reinforcement_consumption(naval_reinforcement);
+	n.set_army_construction_consumption(army_construction);
+	n.set_navy_construction_consumption(navy_construction);
+	n.set_factory_construction_consumption(factory_construction);
+	n.set_building_construction_consumption(building_construction);
+	economy::bound_budget_settings(state, source);
+}
+
 void rename_place(sys::state& state, dcon::nation_id source, nations::place_names::rename_data const& data) {
 	command_data p{ command_type::rename_place, state.local_player_id };
 	p << data;
@@ -7374,6 +7412,10 @@ bool can_perform_command(sys::state& state, command_data& c) {
 	{
 		return nations::place_names::can_rename(state, source, c.get_payload<nations::place_names::rename_data>());
 	}
+	case command_type::balance_budget:
+	{
+		return can_balance_budget(state, source);
+	}
 
 		// common mp commands
 	case command_type::chat_message:
@@ -8421,6 +8463,11 @@ void execute_command(sys::state& state, command_data& c) {
 	case command_type::rename_place:
 	{
 		nations::place_names::execute_rename(state, source_nation, c.get_payload<nations::place_names::rename_data>());
+		break;
+	}
+	case command_type::balance_budget:
+	{
+		execute_balance_budget(state, source_nation);
 		break;
 	}
 	}

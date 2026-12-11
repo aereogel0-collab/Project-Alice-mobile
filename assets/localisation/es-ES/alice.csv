@@ -1299,3 +1299,6 @@ vanilla_ai_trade_relations;Relaciones de al menos $x$
 vanilla_free_trade_declined_title;Tratado de libre comercio rechazado
 vanilla_free_trade_declined;$x$ ha rechazado un tratado de libre comercio con $y$.
 vanilla_free_trade_until;El tratado dura hasta el $date$.
+vanilla_budget_balance;Equilibrar
+vanilla_budget_balance_tip;Pone impuestos y gastos como lo haría la IA para tu país. Los aranceles no cambian. Después puedes mover cualquier barra.
+vanilla_budget_how_it_works;Cada barra de gasto es la parte del tesoro que se gasta cada día. Si suman más de lo que tienes, todo se paga a un nivel menor; no se pide ningún préstamo salvo que lo pidas aquí.

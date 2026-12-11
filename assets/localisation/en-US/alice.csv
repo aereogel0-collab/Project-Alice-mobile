@@ -2317,3 +2317,6 @@ vanilla_ai_trade_relations;Relations of at least $x$
 vanilla_free_trade_declined_title;Free trade agreement refused
 vanilla_free_trade_declined;$x$ has refused a free trade agreement with $y$.
 vanilla_free_trade_until;The agreement lasts until $date$.
+vanilla_budget_balance;Balance budget
+vanilla_budget_balance_tip;Sets taxes and spending the way the AI would for your country. Tariffs stay as they are. You can change any slider afterwards.
+vanilla_budget_how_it_works;Each spending slider is the share of your treasury spent every day. If they add up to more than you have, everything is paid at a lower level; no loan is taken unless you take one here.

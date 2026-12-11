@@ -3912,9 +3912,13 @@ void daily_update(sys::state& state, bool presimulation, float presimulation_sta
 			// if loan is required, then take as much as you can
 
 			if(can_take_loans(state, n)) {
-				// AI nations only borrow to pay for a war, and only up to half of what banks would lend them
+				// AI nations only borrow to pay for a war, and only up to half of what banks would lend them.
+				// Players never borrow on their own to spend more than they have (it piled up debt every day):
+				// spending is scaled down to the treasury instead; loans are taken from the budget screen.
 				auto limit = max_loan(state, n);
-				if(!state.world.nation_get_is_player_controlled(n))
+				if(state.world.nation_get_is_player_controlled(n))
+					limit = 0.0f;
+				else
 					limit = state.world.nation_get_is_at_war(n) ? 0.5f * limit : 0.0f;
 				auto available_loan = std::max(0.f, limit - current_loan);
 				additional_funding = std::min(required_additional_funding, available_loan);

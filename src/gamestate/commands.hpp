@@ -146,6 +146,7 @@ enum class command_type : uint8_t {
 		custom_release = 133, // release nations -> custom releasable (player-designed satellite)
 		custom_edit = 134, // a custom satellite's name, map colour and flag changed afterwards
 		rename_place = 135, // the player's province or state renamed (names shown only)
+		balance_budget = 136, // budget screen: taxes and spending set as the AI would (tariffs kept)
 		// network
 		notify_player_timeout = 233,// Sent to every client in the lobby to notify a client has timed out. Is also sent to the timed-out client socket, incase they get can receive it.
 		notify_oos_gamestate = 234, // sent from Client to Host, with the clients OOS gamestate for the host to compare, and generate report from. NOT SAFE for use to untrusted clients as there is no safety in seralizing the binary blob which the client sends.
@@ -799,6 +800,7 @@ constexpr enum_array<command_type, command_handler> command_type_handlers = {
 	{ command_type::custom_release, command_handler{ sizeof(nations::custom::release_data), sizeof(nations::custom::release_data), &command_handler::true_is_host_receive_command, &command_handler::true_is_host_broadcast_command } },
 	{ command_type::custom_edit, command_handler{ sizeof(nations::custom::edit_data), sizeof(nations::custom::edit_data), &command_handler::true_is_host_receive_command, &command_handler::true_is_host_broadcast_command } },
 	{ command_type::rename_place, command_handler{ sizeof(nations::place_names::rename_data), sizeof(nations::place_names::rename_data), &command_handler::true_is_host_receive_command, &command_handler::true_is_host_broadcast_command } },
+	{ command_type::balance_budget, command_handler{ sizeof(command::loan_data), sizeof(command::loan_data), &command_handler::true_is_host_receive_command, &command_handler::true_is_host_broadcast_command } },
 	// network
 	{ command_type::notify_oos_gamestate, command_handler{ sizeof(command::notify_oos_gamestate_data), sizeof(command::notify_oos_gamestate_data) + max_mp_state_size, &notify_oos_gamestate_is_host_receive_command, &command_handler::false_is_host_broadcast_command   } },
 	{ command_type::notify_player_ban, command_handler{ sizeof(command::notify_player_ban_data), sizeof(command::notify_player_ban_data), &command_handler::false_is_host_receive_command, &command_handler::true_is_host_broadcast_command } },
@@ -1162,6 +1164,8 @@ void custom_release(sys::state& state, dcon::nation_id source, nations::custom::
 bool can_custom_release(sys::state& state, dcon::nation_id source, nations::custom::release_data const& data);
 void custom_edit(sys::state& state, dcon::nation_id source, nations::custom::edit_data const& data);
 void rename_place(sys::state& state, dcon::nation_id source, nations::place_names::rename_data const& data);
+void balance_budget(sys::state& state, dcon::nation_id source);
+bool can_balance_budget(sys::state& state, dcon::nation_id source);
 
 void delete_army(sys::state& state, dcon::nation_id source, dcon::army_id a);
 bool can_delete_army(sys::state& state, dcon::nation_id source, dcon::army_id a);

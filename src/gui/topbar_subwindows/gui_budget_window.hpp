@@ -1938,6 +1938,28 @@ public:
 			parent->impl_get(state, payload);
 	}
 };
+// "Balance budget": taxes and spending set the way the AI would for this country (tariffs stay)
+class budget_balance_button : public button_element_base {
+public:
+	void on_reset_text(sys::state& state) noexcept override {
+		button_element_base::on_reset_text(state);
+		set_button_text(state, text::produce_simple_string(state, "vanilla_budget_balance"));
+	}
+	void on_update(sys::state& state) noexcept override {
+		disabled = !command::can_balance_budget(state, state.local_player_nation);
+	}
+	void button_action(sys::state& state) noexcept override {
+		command::balance_budget(state, state.local_player_nation);
+	}
+	tooltip_behavior has_tooltip(sys::state& state) noexcept override {
+		return tooltip_behavior::variable_tooltip;
+	}
+	void update_tooltip(sys::state& state, int32_t x, int32_t y, text::columnar_layout& contents) noexcept override {
+		text::add_line(state, contents, "vanilla_budget_balance_tip");
+		text::add_line_break_to_layout(state, contents);
+		text::add_line(state, contents, "vanilla_budget_how_it_works");
+	}
+};
 // covers page 1 while page 2 is shown, so taps and tooltips don't reach the elements below
 class budget_page_blocker : public element_base {
 public:
@@ -2045,7 +2067,13 @@ public:
 			more->base_data.position = page_button_pos;
 			more->to_page2 = true;
 			more->set_label(state, "vanilla_budget_more_options");
+			auto const more_width = more->base_data.size.x;
 			add_child_to_front(std::move(more));
+			// beside it: one tap sets taxes and spending the way the AI would
+			auto balance = make_element_by_type<budget_balance_button>(state, take_loan_def);
+			balance->base_data.position = xy_pair{ int16_t(page_button_pos.x + more_width + 6), page_button_pos.y };
+			balance->set_button_text(state, text::produce_simple_string(state, "vanilla_budget_balance"));
+			add_child_to_front(std::move(balance));
 		}
 
 		auto pg = std::make_unique<container_base>();
