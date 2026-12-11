@@ -727,7 +727,7 @@ void ui_cache::process_update(sys::state& state) {
 		if (!updates_running) {
 #ifdef __ANDROID__
 			// celular: acordar 1000 vezes por segundo sem trabalho gasta processador e bateria
-			std::this_thread::sleep_for(std::chrono::milliseconds(5));
+			std::this_thread::sleep_for(std::chrono::milliseconds(20));
 #else
 			std::this_thread::sleep_for(std::chrono::milliseconds(1));
 #endif
@@ -5877,7 +5877,11 @@ void state::game_loop() {
 			}
 
 			if(speed <= 0 || upause || internally_paused || current_scene.enforced_pause) {
+#ifdef __ANDROID__
+				std::this_thread::sleep_for(std::chrono::milliseconds(30)); // battery: fewer wake-ups while paused
+#else
 				std::this_thread::sleep_for(std::chrono::milliseconds(15));
+#endif
 			} else {
 				auto entry_time = std::chrono::steady_clock::now();
 				auto ms_count = std::chrono::duration_cast<std::chrono::milliseconds>(entry_time - last_update).count();
@@ -5891,9 +5895,9 @@ void state::game_loop() {
 					}
 				} else {
 #ifdef __ANDROID__
-					// dorme o que falta para o proximo dia (ate 5 ms), em vez de acordar a cada 1 ms
+					// dorme o que falta para o proximo dia (ate 15 ms), em vez de acordar a cada 1 ms
 					auto const remaining = int32_t(game_speed[std::min(speed, 5)] - ms_count);
-					std::this_thread::sleep_for(std::chrono::milliseconds(std::clamp(remaining, 1, 5)));
+					std::this_thread::sleep_for(std::chrono::milliseconds(std::clamp(remaining, 1, 15)));
 #else
 					std::this_thread::sleep_for(std::chrono::milliseconds(1));
 #endif

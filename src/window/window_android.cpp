@@ -41,6 +41,7 @@
 #include <jni.h>
 #include <swappy/swappyGL.h>
 #include <swappy/swappyGL_extra.h>
+#include <oneapi/tbb/global_control.h>
 #include <dirent.h>
 #include <sched.h>
 #include <sys/resource.h>
@@ -117,6 +118,14 @@ std::chrono::steady_clock::time_point last_input_time;
 std::chrono::steady_clock::time_point last_frame_time;
 std::atomic<bool> idle_saver_enabled{ true };
 
+// "Keep phone cool" (Android settings menu, on by default): the simulation runs on the efficient cores only, with as
+// many threads as those cores, and with time running and no finger on the screen the picture is drawn ~5 times a
+// second (not on every new day). Less heat and battery; the top speed can get a little slower on weak phones.
+std::atomic<bool> cool_mode{ true };
+std::atomic<bool> cool_mode_changed{ true };
+constexpr auto cool_running_frame_interval = std::chrono::milliseconds(200);
+std::unique_ptr<oneapi::tbb::global_control> cool_thread_cap;
+
 // 1 = um quadro por atualizacao da tela (60 FPS); 2 = um a cada duas (30 FPS)
 int32_t g_swap_interval = 1;
 
@@ -150,6 +159,8 @@ struct cpu_layout {
 	bool restrict_simulation = false; // demais threads fora de um nucleo
 	cpu_set_t render;
 	cpu_set_t simulation;
+	cpu_set_t efficient;              // keep phone cool: the slower, efficient cores only
+	int32_t efficient_count = 0;
 	std::string description;          // para o contador de desempenho
 	std::chrono::steady_clock::time_point last_apply;
 	bool apply_now = false;
@@ -230,10 +241,29 @@ void detect_cpu_layout() {
 			reserved = i; // o rapido de numero mais alto
 	}
 	CPU_CLR(reserved, &cpus.simulation);
+	// efficient cores: those the drawing does not use; with every core alike, half of them (never the reserved one)
+	CPU_ZERO(&cpus.efficient);
+	cpus.efficient_count = 0;
+	for(int32_t i = 0; i < count; ++i) {
+		if(freq[i] < fast_min) {
+			CPU_SET(i, &cpus.efficient);
+			++cpus.efficient_count;
+		}
+	}
+	if(cpus.efficient_count < 2) {
+		CPU_ZERO(&cpus.efficient);
+		cpus.efficient_count = 0;
+		for(int32_t i = 0; i < count && cpus.efficient_count < std::max(2, count / 2); ++i) {
+			if(i != reserved) {
+				CPU_SET(i, &cpus.efficient);
+				++cpus.efficient_count;
+			}
+		}
+	}
 	cpus.restrict_simulation = true;
 	cpus.pin_render = fast_count < count; // todos iguais: so sobra um livre
 	cpus.description = "desenho " + (cpus.pin_render ? describe_cpu_set(cpus.render, count) : std::string("todos"))
-		+ ", simulacao " + describe_cpu_set(cpus.simulation, count);
+		+ ", simulacao " + describe_cpu_set(cpus.simulation, count) + " (fresco: " + describe_cpu_set(cpus.efficient, count) + ")";
 	ALICE_LOGI("nucleos: %s (max %lld kHz, %d rapidos de %d)", cpus.description.c_str(), (long long)top, int(fast_count), int(count));
 }
 
@@ -249,7 +279,9 @@ void apply_cpu_affinity() {
 				if(tid <= 0 || tid == self)
 					continue;
 				// ESRCH: a thread terminou; EINVAL: fora do grupo de nucleos do app
-				sched_setaffinity(tid, sizeof(cpu_set_t), &cpus.simulation);
+				bool const cool = cool_mode.load(std::memory_order::relaxed) && cpus.efficient_count >= 2;
+				if(!cool || sched_setaffinity(tid, sizeof(cpu_set_t), &cpus.efficient) != 0)
+					sched_setaffinity(tid, sizeof(cpu_set_t), &cpus.simulation);
 			}
 			closedir(dir);
 		}
@@ -258,7 +290,26 @@ void apply_cpu_affinity() {
 		ALICE_LOGE("nucleos: nao foi possivel prender o desenho (errno %d)", errno);
 }
 
+// keep phone cool: as many simulation threads as efficient cores (TBB), applied on the drawing thread
+void update_cool_mode() {
+	if(!cool_mode_changed.exchange(false))
+		return;
+	if(!cpus.detected)
+		detect_cpu_layout();
+	bool const cool = cool_mode.load(std::memory_order::relaxed);
+	cool_thread_cap.reset();
+	if(cool) {
+		int32_t threads = cpus.efficient_count >= 2 ? cpus.efficient_count : std::max(2, int32_t(sysconf(_SC_NPROCESSORS_CONF)) / 2);
+		cool_thread_cap = std::make_unique<oneapi::tbb::global_control>(oneapi::tbb::global_control::max_allowed_parallelism, size_t(threads));
+		ALICE_LOGI("manter fresco: ligado, %d threads de simulacao", int(threads));
+	} else {
+		ALICE_LOGI("manter fresco: desligado");
+	}
+	cpus.apply_now = true;
+}
+
 void update_cpu_affinity(window_data_impl const& win) {
+	update_cool_mode();
 	if(!cpus.restrict_simulation || !win.game_started)
 		return;
 	if(cpus.apply_now || std::chrono::steady_clock::now() - cpus.last_apply > std::chrono::seconds(5))
@@ -1278,9 +1329,14 @@ bool can_idle(sys::state& state) {
 		return false; // dedo na tela
 	// battery: with time running the screen only changes when a day passes, so it is drawn right after each new
 	// day (game_state_updated) and otherwise ~10 times a second instead of at the full frame rate
+	if(std::chrono::steady_clock::now() - last_input_time <= idle_after)
+		return false;
+	bool const running = state.actual_game_speed.load(std::memory_order::relaxed) > 0 && !state.ui_pause.load(std::memory_order::relaxed);
+	if(running && cool_mode.load(std::memory_order::relaxed))
+		return true; // keep phone cool: new days wait for the next of ~5 pictures a second
 	if(state.game_state_updated.load(std::memory_order::acquire))
 		return false; // a simulacao mudou algo (ex.: uma ordem executada)
-	return std::chrono::steady_clock::now() - last_input_time > idle_after;
+	return true;
 }
 
 // timeout do ALooper_pollOnce: 0 = desenhar ja; senao, ms ate o proximo quadro
@@ -1288,7 +1344,8 @@ int idle_wait_ms(sys::state& state) {
 	if(!can_idle(state))
 		return 0;
 	bool const running = state.actual_game_speed.load(std::memory_order::relaxed) > 0 && !state.ui_pause.load(std::memory_order::relaxed);
-	auto const next = last_frame_time + (running ? idle_running_frame_interval : idle_frame_interval);
+	auto const running_interval = cool_mode.load(std::memory_order::relaxed) ? std::chrono::duration_cast<std::chrono::milliseconds>(cool_running_frame_interval) : std::chrono::duration_cast<std::chrono::milliseconds>(idle_running_frame_interval);
+	auto const next = last_frame_time + (running ? running_interval : std::chrono::duration_cast<std::chrono::milliseconds>(idle_frame_interval));
 	auto const now = std::chrono::steady_clock::now();
 	if(next <= now)
 		return 0;
@@ -1457,6 +1514,10 @@ void android_set_setting(char const* key, int32_t value) {
 		pending_map_scale.store(value);
 	else if(k == "idle_saver")
 		idle_saver_enabled.store(value != 0);
+	else if(k == "cool_mode") {
+		cool_mode.store(value != 0);
+		cool_mode_changed.store(true);
+	}
 	else if(k == "frame_pacing") {
 		swappy_wanted.store(value != 0);
 		swappy_setting_changed.store(true);
