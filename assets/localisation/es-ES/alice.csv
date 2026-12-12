@@ -1335,10 +1335,14 @@ vanilla_template_create;Crear plantilla
 vanilla_template_create_tip;Crea una plantilla nueva: su nombre y cuántas unidades de cada tipo.
 vanilla_template_new_title;Nueva plantilla: toca unidades a la izquierda
 vanilla_template_more_units;y $x$ más
-vanilla_template_draft_tip;Toca para quitar una de estas unidades de la nueva plantilla.
+vanilla_template_draft_tip;Nueva plantilla: toca unidades a la izquierda para añadirlas. Toca aquí para quitar la última, mantén pulsado para vaciarla. Guárdala con Guardar plantilla.
 vanilla_template_clear_tip;Vacía la nueva plantilla.
 vanilla_template_draft_hint;Toca unidades a la izquierda para añadirlas aquí.
 vanilla_template_save;Guardar plantilla
 vanilla_template_save_tip;Guarda las unidades de la nueva plantilla: tócala en la lista para reclutarlas todas.
 vanilla_template_saved;Guardada como $x$: tócala para reclutarla, mantén pulsado para renombrarla.
 vanilla_template_saved_title;Plantillas guardadas (toca para reclutar, mantén para editar)
+vanilla_time_played_both;Jugado: $x$ en esta sesión, $y$ en total
+vanilla_template_edit_title;Editar plantilla
+vanilla_template_new_row;Nueva plantilla ($x$ unidades)
+vanilla_template_start_hint;Toca unidades a la izquierda para empezar una plantilla

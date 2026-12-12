@@ -1152,12 +1152,17 @@ void main_menu_base_t::on_hide(sys::state& state) noexcept {
 }
 void main_menu_base_t::on_update(sys::state& state) noexcept {
 // BEGIN base::update
-	if(play_time) {
-		auto const total_minutes = int64_t(state.play_time_seconds / 60.0);
+	if(play_time) { // this session and in total
+		auto hours_minutes = [](double seconds) {
+			auto const minutes = int64_t(seconds / 60.0);
+			return std::to_string(minutes / 60) + " h " + std::to_string(minutes % 60) + " min";
+		};
+		auto const session = hours_minutes(state.play_time_session_seconds);
+		auto const total = hours_minutes(state.play_time_seconds);
 		text::substitution_map m;
-		text::add_to_substitution_map(m, text::variable_type::x, int64_t(total_minutes / 60));
-		text::add_to_substitution_map(m, text::variable_type::y, int64_t(total_minutes % 60));
-		play_time->set_text(state, text::resolve_string_substitution(state, "vanilla_time_played", m));
+		text::add_to_substitution_map(m, text::variable_type::x, std::string_view{ session });
+		text::add_to_substitution_map(m, text::variable_type::y, std::string_view{ total });
+		play_time->set_text(state, text::resolve_string_substitution(state, "vanilla_time_played_both", m));
 	}
 // END
 	remake_layout(state, true);

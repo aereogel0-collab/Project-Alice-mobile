@@ -610,16 +610,45 @@ ogl::color3f get_text_color(sys::state& state, text::text_color text_color) {
 	}
 }
 
+// a button's text on one line; when it is wider than the button, a smaller size of the same font (down to about
+// half) so it fits instead of spilling over the edges
+static void layout_button_text(sys::state& state, text::layout& lay, ui::element_data const& base_data, std::string const& txt, bool black_text) {
+	auto const rtl = state.world.locale_get_native_rtl(state.font_collection.get_current_locale()) ? text::layout_base::rtl_status::rtl : text::layout_base::rtl_status::ltr;
+	uint16_t font = base_data.data.button.font_handle;
+	int32_t const original_size = int32_t(font & 0x3F);
+	for(int32_t attempt = 0; attempt < 3; ++attempt) {
+		lay.contents.clear();
+		lay.number_of_lines = 0;
+		text::single_line_layout sl{ lay, text::layout_parameters{ 0, 0, static_cast<int16_t>(base_data.size.x), static_cast<int16_t>(base_data.size.y),
+					font, 0, text::alignment::center, black_text ? text::text_color::black : text::text_color::white, true, true }, rtl };
+		sl.add_text(state, txt);
+		if(lay.contents.empty() || original_size <= 0 || state.user_settings.use_classic_fonts)
+			return; // the classic (bitmap) fonts come in fixed sizes
+		float left = lay.contents.front().x;
+		float right = left;
+		for(auto const& c : lay.contents) {
+			left = std::min(left, c.x);
+			right = std::max(right, c.x + float(c.width));
+		}
+		float const room = float(base_data.size.x) - 6.0f;
+		float const used = right - left;
+		if(used <= room || room <= 0.0f)
+			return;
+		int32_t const current = int32_t(font & 0x3F);
+		int32_t next = std::max(int32_t(float(current) * room / used), (original_size + 1) / 2);
+		if(next >= current)
+			next = current - 1;
+		if(next < std::max(6, (original_size + 1) / 2))
+			return;
+		font = uint16_t((font & ~uint16_t(0x3F)) | uint16_t(next & 0x3F));
+	}
+}
+
 void button_element_base::set_button_text(sys::state& state, std::string const& new_text) {
 	if(new_text != cached_text || cached_font_generation != state.font_generation) {
 		cached_font_generation = state.font_generation;
 		cached_text = new_text;
-		internal_layout.contents.clear();
-		internal_layout.number_of_lines = 0;
-
-		text::single_line_layout sl{ internal_layout, text::layout_parameters{ 0, 0, static_cast<int16_t>(base_data.size.x), static_cast<int16_t>(base_data.size.y),
-					base_data.data.button.font_handle, 0, text::alignment::center, black_text ? text::text_color::black : text::text_color::white, true, true }, state.world.locale_get_native_rtl(state.font_collection.get_current_locale()) ? text::layout_base::rtl_status::rtl : text::layout_base::rtl_status::ltr };
-		sl.add_text(state, cached_text);
+		layout_button_text(state, internal_layout, base_data, cached_text, black_text);
 	}
 }
 
@@ -632,13 +661,8 @@ void button_element_base::on_reset_text(sys::state& state) noexcept {
 		black_text = text::is_black_from_font_id(base_data.data.button.font_handle);
 		if(base_text_handle) {
 			cached_text = text::produce_simple_string(state, base_data.data.button.txt);
-			internal_layout.contents.clear();
-			internal_layout.number_of_lines = 0;
-
-			text::single_line_layout sl{ internal_layout, text::layout_parameters{ 0, 0, static_cast<int16_t>(base_data.size.x), static_cast<int16_t>(base_data.size.y),
-						base_data.data.button.font_handle, 0, text::alignment::center, black_text ? text::text_color::black : text::text_color::white, true, true },
-				state.world.locale_get_native_rtl(state.font_collection.get_current_locale()) ? text::layout_base::rtl_status::rtl : text::layout_base::rtl_status::ltr };
-			sl.add_text(state, cached_text);
+			cached_font_generation = state.font_generation;
+			layout_button_text(state, internal_layout, base_data, cached_text, black_text);
 		}
 	}
 }

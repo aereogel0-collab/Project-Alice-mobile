@@ -808,7 +808,6 @@ void build_unit_large_window::on_create(sys::state& state) noexcept {
 			y0 = std::min(y0, int32_t(e->base_data.position.y) - 4);
 		}
 		auto panel = make_element_by_type<template_build_panel>(state, it->second.definition);
-		panel->clear_def = cancel_all_def;
 		panel->base_data.position = xy_pair{ int16_t(x0), int16_t(y0) };
 		panel->base_data.size = xy_pair{ int16_t(x1 - x0), int16_t(y1 - y0) };
 		panel->header_height = int16_t(std::max(26, q.position.y - y0 - 2));
@@ -829,6 +828,9 @@ void build_unit_large_window::on_create(sys::state& state) noexcept {
 		create_template_button = button.get();
 		add_child_to_front(std::move(button));
 	}
+	// Close on top of everything: a tap on it never reaches a unit row behind it
+	if(close_button)
+		move_child_to_front(close_button);
 }
 
 bool in_template_build_mode(sys::state& state, element_base const* e) {

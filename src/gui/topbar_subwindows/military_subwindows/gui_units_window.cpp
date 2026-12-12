@@ -657,6 +657,14 @@ class build_unit_button : public button_element_base {
 public:
 	bool disarmed = false;
 	bool no_possible_units = false;
+	// the layout gives this button another button's text ("add war goal"): always its own label
+	void on_reset_text(sys::state& state) noexcept override {
+		if constexpr(std::is_same_v<T, dcon::army_id>) {
+			set_button_text(state, text::produce_simple_string(state, "military_build_army_label"));
+		} else {
+			set_button_text(state, text::produce_simple_string(state, "military_build_navy_label"));
+		}
+	}
 	void button_action(sys::state& state) noexcept override {
 		state.ui_state.unit_window_army->set_visible(state, false);
 		state.ui_state.unit_window_navy->set_visible(state, false);
@@ -964,7 +972,7 @@ void military_units_window<T>::on_create(sys::state& state) noexcept {
 		int16_t const left_w = int16_t((b.size.x - gap) * 11 / 20);
 		int16_t const right_w = int16_t(b.size.x - gap - left_w);
 		build_new_button->base_data.size.x = left_w;
-		build_new_button->on_reset_text(state);
+		build_new_button->on_reset_text(state); // its own label (the layout's text is another button's)
 		button->base_data.position = xy_pair{ int16_t(b.position.x + left_w + gap), b.position.y };
 		button->base_data.size.x = right_w;
 		button->set_button_text(state, text::produce_simple_string(state, "vanilla_template_button"));

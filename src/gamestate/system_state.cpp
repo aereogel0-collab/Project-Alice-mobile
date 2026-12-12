@@ -779,6 +779,7 @@ void state::track_play_time() {
 	if(!current_scene.game_in_progress || !(dt > 0.0) || dt > 5.0)
 		return;
 	play_time_seconds += dt;
+	play_time_session_seconds += dt;
 	play_time_unsaved += dt;
 	if(play_time_unsaved >= 60.0)
 		save_play_time();

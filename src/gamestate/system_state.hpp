@@ -940,6 +940,7 @@ struct alignas(64) state {
 	uint32_t font_generation = 0; // counts font changes: texts laid out before one are laid out again (ui thread)
 	// total time played (a game in progress, app on screen), kept in the settings folder (playtime.dat)
 	double play_time_seconds = 0.0;
+	double play_time_session_seconds = 0.0; // since the app was opened
 	double play_time_unsaved = 0.0;
 	bool play_time_loaded = false;
 	std::chrono::steady_clock::time_point play_time_last{};

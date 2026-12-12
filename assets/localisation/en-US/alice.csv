@@ -2353,10 +2353,14 @@ vanilla_template_create;Create template
 vanilla_template_create_tip;Make a new template: its name and how many of each unit.
 vanilla_template_new_title;New template: tap units on the left
 vanilla_template_more_units;and $x$ more
-vanilla_template_draft_tip;Tap to take one of these units out of the new template.
+vanilla_template_draft_tip;New template: tap units on the left to add them. Tap here to take out the last one, hold to empty it. Save it with Save template.
 vanilla_template_clear_tip;Empty the new template.
 vanilla_template_draft_hint;Tap units on the left to add them here.
 vanilla_template_save;Save template
 vanilla_template_save_tip;Keeps the units of the new template as a template: tap it in the list to train them all.
 vanilla_template_saved;Saved as $x$: tap it to train it, hold it to rename it.
 vanilla_template_saved_title;Saved templates (tap to train, hold to edit)
+vanilla_time_played_both;Played: $x$ this session, $y$ in total
+vanilla_template_edit_title;Edit template
+vanilla_template_new_row;New template ($x$ units)
+vanilla_template_start_hint;Tap units on the left to start a template
