@@ -319,6 +319,8 @@ public:
 private:
 	std::vector<font> font_array;
 	std::string map_font_file; // file of the loaded map font (mfont)
+	// the language's own body and header fonts (Project Alice's): text is centred as it is in them
+	int32_t reference_font[2] = { -1, -1 };
 	dcon::locale_id current_locale;
 public:
 	map_font mfont;
@@ -336,7 +338,8 @@ public:
 	font& get_font(sys::state& state, font_selection s = font_selection::body_font);
 	void load_font(font& fnt, char const* file_data, uint32_t file_size);
 	float line_height(sys::state& state, uint16_t font_id);
-	// how far to move a centred line of this font so its capitals look centred (0 for the classic fonts)
+	// how far to move a centred line of this font so its capitals sit where the language's own font puts them
+	// (0 for that font and for the classic fonts)
 	float visual_shift(sys::state& state, uint16_t font_id);
 	float text_extent(sys::state& state, stored_glyphs const& txt, uint32_t starting_offset, uint32_t count, uint16_t font_id);
 };

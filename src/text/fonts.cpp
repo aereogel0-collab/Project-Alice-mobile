@@ -166,7 +166,15 @@ float font_manager::line_height(sys::state& state, uint16_t font_id) {
 float font_manager::visual_shift(sys::state& state, uint16_t font_id) {
 	if(state.user_settings.use_classic_fonts)
 		return 0.0f;
-	return get_font(state, text::font_index_from_font_id(state, font_id)).retrieve_instance(state, text::size_from_font_id(font_id)).visual_shift(state);
+	auto const sel = text::font_index_from_font_id(state, font_id);
+	auto const ref = reference_font[sel == font_selection::header_font ? 1 : 0];
+	if(ref < 0 || ref >= int32_t(font_array.size()))
+		return 0.0f;
+	auto& used = get_font(state, sel);
+	if(&used == &font_array[size_t(ref)])
+		return 0.0f; // the language's own font: as it always was
+	auto const size = text::size_from_font_id(font_id);
+	return used.retrieve_instance(state, size).visual_shift(state) - font_array[size_t(ref)].retrieve_instance(state, size).visual_shift(state);
 }
 
 font_manager::font_manager() {
@@ -392,6 +400,9 @@ void font_manager::change_locale(sys::state& state, dcon::locale_id l) {
 
 	state.world.locale_set_resolved_body_font(l, resolve(font_name(state.world.locale_get_body_font(l)), true));
 	state.world.locale_set_resolved_header_font(l, resolve(font_name(state.world.locale_get_header_font(l)), true));
+	// the language's own fonts, as reference for centring the chosen one (already loaded when no font is chosen)
+	reference_font[0] = int32_t(resolve(font_name(state.world.locale_get_body_font(l)), false));
+	reference_font[1] = int32_t(resolve(font_name(state.world.locale_get_header_font(l)), false));
 	{
 		// Map labels keep the language's map font. Reloading the map font while labels made with the old one are on
 		// screen leaves the label shader reading empty buffers, which crashes some phone GPUs: only load it when the
