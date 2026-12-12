@@ -2026,12 +2026,78 @@ public:
 		return message_result::unseen;
 	}
 };
+std::vector<dcon::province_id> landing_targets(sys::state& state, dcon::navy_id n) {
+	std::vector<dcon::province_id> result;
+	auto const loc = state.world.navy_get_location_from_navy_location(n);
+	if(!loc || loc.index() < state.province_definitions.first_sea_province.index())
+		return result; // in port: the usual unload
+	auto transported = state.world.navy_get_army_transport(n);
+	if(transported.begin() == transported.end())
+		return result;
+	auto const a = (*transported.begin()).get_army();
+	for(auto adj : state.world.province_get_province_adjacency(loc)) {
+		dcon::province_id const other = adj.get_connected_provinces(0) == loc ? adj.get_connected_provinces(1).id : adj.get_connected_provinces(0).id;
+		if(!other || other.index() >= state.province_definitions.first_sea_province.index())
+			continue;
+		if(command::can_move_army(state, state.local_player_nation, a, other, true).size() == 1)
+			result.push_back(other);
+	}
+	return result;
+}
+
+// the coast to land on with the unload button: the selected province if it is one, else the only enemy coast,
+// else the only coast at all; none when it is not clear (then: hold the province with the fleet selected)
+dcon::province_id pick_landing_target(sys::state& state, dcon::navy_id n) {
+	auto targets = landing_targets(state, n);
+	if(targets.empty())
+		return dcon::province_id{};
+	auto const sel = state.map_state.selected_province;
+	if(sel && std::find(targets.begin(), targets.end(), sel) != targets.end())
+		return sel;
+	std::vector<dcon::province_id> enemy;
+	for(auto t : targets) {
+		auto controller = state.world.province_get_nation_from_province_control(t);
+		if(!controller || military::are_at_war(state, controller, state.local_player_nation))
+			enemy.push_back(t);
+	}
+	if(enemy.size() == 1)
+		return enemy[0];
+	if(enemy.empty() && targets.size() == 1)
+		return targets[0];
+	return dcon::province_id{};
+}
+
+int32_t land_transported_armies(sys::state& state, dcon::navy_id n, dcon::province_id target, dcon::army_id only) {
+	if(!target || target.index() >= state.province_definitions.first_sea_province.index())
+		return 0;
+	std::vector<dcon::army_id> armies;
+	for(auto t : state.world.navy_get_army_transport(n)) {
+		if(!only || t.get_army() == only)
+			armies.push_back(t.get_army());
+	}
+	int32_t count = 0;
+	for(auto a : armies) {
+		if(!command::can_move_army(state, state.local_player_nation, a, target, true).empty()) {
+			command::move_army(state, state.local_player_nation, a, target, true, military::special_army_order::none);
+			++count;
+		}
+	}
+	return count;
+}
+
 class unit_details_unload_army_button : public button_element_base {
 public:
 	bool visible = false;
 
 	void button_action(sys::state& state) noexcept override {
 		auto n = retrieve<dcon::army_id>(state, parent);
+		auto loc = state.world.army_get_location_from_army_location(n);
+		if(loc.index() >= state.province_definitions.first_sea_province.index()) { // at sea: land on the coast
+			auto fleet = state.world.army_get_navy_from_army_transport(n);
+			if(land_transported_armies(state, fleet, pick_landing_target(state, fleet), n) == 0)
+				sound::play_interface_sound(state, sound::get_error_sound(state), state.user_settings.interface_volume * state.user_settings.master_volume);
+			return;
+		}
 		command::embark_army(state, state.local_player_nation, n);
 	}
 	void on_update(sys::state& state) noexcept override {
@@ -2042,7 +2108,7 @@ public:
 		visible = bool(tprted);
 
 		if(loc.index() >= state.province_definitions.first_sea_province.index()) {
-			disabled = true;
+			disabled = !tprted || landing_targets(state, tprted).empty(); // at sea: a coast to land on
 		} else {
 			disabled = false;
 		}
@@ -2056,6 +2122,10 @@ public:
 		auto tprted = state.world.army_get_navy_from_army_transport(n);
 		auto loc = state.world.army_get_location_from_army_location(n);
 
+		if(tprted && loc.index() >= state.province_definitions.first_sea_province.index()) {
+			text::add_line(state, contents, "vanilla_landing_tip");
+			return;
+		}
 		text::add_line(state, contents, "uw_unload_valid");
 		text::add_line_with_condition(state, contents, "alice_load_unload_2", bool(tprted));
 		text::add_line_with_condition(state, contents, "alice_load_unload_3", loc.index() < state.province_definitions.first_sea_province.index());
@@ -2074,6 +2144,12 @@ class unit_details_unload_navy_button : public button_element_base {
 public:
 	void button_action(sys::state& state) noexcept override {
 		auto n = retrieve<dcon::navy_id>(state, parent);
+		auto loc = state.world.navy_get_location_from_navy_location(n);
+		if(loc.index() >= state.province_definitions.first_sea_province.index()) { // at sea: land on the coast
+			if(land_transported_armies(state, n, pick_landing_target(state, n)) == 0)
+				sound::play_interface_sound(state, sound::get_error_sound(state), state.user_settings.interface_volume * state.user_settings.master_volume);
+			return;
+		}
 		auto tprted = state.world.navy_get_army_transport(n);
 		std::vector<dcon::army_id> tmp;
 		for(auto t : tprted)
@@ -2087,8 +2163,10 @@ public:
 		auto tprted = state.world.navy_get_army_transport(n);
 		auto loc = state.world.navy_get_location_from_navy_location(n);
 
-		if(tprted.begin() == tprted.end() || loc.index() >= state.province_definitions.first_sea_province.index()) {
+		if(tprted.begin() == tprted.end()) {
 			disabled = true;
+		} else if(loc.index() >= state.province_definitions.first_sea_province.index()) {
+			disabled = landing_targets(state, n).empty(); // at sea: a coast to land on
 		} else {
 			disabled = false;
 		}
@@ -2103,6 +2181,10 @@ public:
 		auto tprted = state.world.navy_get_army_transport(n);
 		auto loc = state.world.navy_get_location_from_navy_location(n);
 
+		if(tprted.begin() != tprted.end() && loc.index() >= state.province_definitions.first_sea_province.index()) {
+			text::add_line(state, contents, "vanilla_landing_tip");
+			return;
+		}
 		text::add_line(state, contents, "alice_unload_fleet");
 		text::add_line_with_condition(state, contents, "alice_load_unload_4", tprted.begin() != tprted.end());
 		text::add_line_with_condition(state, contents, "alice_load_unload_5", loc.index() < state.province_definitions.first_sea_province.index());

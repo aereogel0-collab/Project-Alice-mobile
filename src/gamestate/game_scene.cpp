@@ -190,6 +190,8 @@ void selected_units_control(
 		for(auto a : state.selected_navies) {
 			if(command::can_move_retreat_or_stop_navy(state, state.local_player_nation, a, target)) {
 				command::move_retreat_or_stop_navy(state, state.local_player_nation, a, target);
+			} else if(ui::land_transported_armies(state, a, target) > 0) { // naval invasion: the troops on board land
+				army_play = true;
 			} else {
 				fail = true;
 			}
@@ -205,10 +207,12 @@ void selected_units_control(
 			}
 		}
 		for(auto a : state.selected_navies) {
-			if(command::can_move_navy(state, state.local_player_nation, a, target, false).empty()) {
-				fail = true;
-			} else {
+			if(!command::can_move_navy(state, state.local_player_nation, a, target, false).empty()) {
 				command::move_navy(state, state.local_player_nation, a, target, false);
+			} else if(ui::land_transported_armies(state, a, target) > 0) { // naval invasion: the troops on board land
+				army_play = true;
+			} else {
+				fail = true;
 			}
 		}
 	}

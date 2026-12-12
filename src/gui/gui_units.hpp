@@ -30,6 +30,12 @@ class battleplanner_control : public window_element_base {
 class battleplanner_selection_control : public window_element_base {
 	std::unique_ptr<element_base> make_child(sys::state& state, std::string_view name, dcon::gui_def_id id) noexcept override;
 };
+// Landing troops from a fleet at sea (naval invasion): the coasts next to the fleet where its troops can land, and
+// the order to land them on one (the armies on board move ashore; returns how many got the order)
+std::vector<dcon::province_id> landing_targets(sys::state& state, dcon::navy_id n);
+dcon::province_id pick_landing_target(sys::state& state, dcon::navy_id n);
+int32_t land_transported_armies(sys::state& state, dcon::navy_id n, dcon::province_id target, dcon::army_id only = dcon::army_id{});
+
 class grid_box : public window_element_base {
 public:
 	bool as_port = false;
