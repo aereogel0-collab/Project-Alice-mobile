@@ -938,6 +938,13 @@ struct alignas(64) state {
 		char file[64] = { 0 };
 	} font_change_request; // Options -> Graphics -> Font, applied by render() when safe (ui thread only)
 	uint32_t font_generation = 0; // counts font changes: texts laid out before one are laid out again (ui thread)
+	// total time played (a game in progress, app on screen), kept in the settings folder (playtime.dat)
+	double play_time_seconds = 0.0;
+	double play_time_unsaved = 0.0;
+	bool play_time_loaded = false;
+	std::chrono::steady_clock::time_point play_time_last{};
+	void track_play_time();
+	void save_play_time();
 	std::atomic<bool> save_list_updated = false;                     // game state -> ui signal
 	std::atomic<bool> quit_signaled = false;                         // ui -> game state signal
 	std::atomic<int32_t> actual_game_speed = 0;                      // ui -> game state message
@@ -1222,7 +1229,8 @@ struct alignas(64) state {
 		std::vector<dcon::province_id> & provinces
 	);
 
-	void build_up_to_template_land(
+	// queues land units so the target gets the template's units (returns how many were queued)
+	int32_t build_up_to_template_land(
 		macro_builder_template const& target_template,
 		dcon::province_id target_province,
 		std::vector<dcon::province_id>& available_provinces,

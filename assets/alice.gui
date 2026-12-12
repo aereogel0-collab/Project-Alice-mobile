@@ -7638,4 +7638,170 @@ guiTypes = {
 			buttonFont = "vic_18_black"
 		}
 	}
+
+	# army templates (military tab -> Templates): how many of each unit, trained in one tap
+	windowType = {
+		name = "alice_army_templates_window"
+		position = { -320 -290 }
+		size = { 640 580 }
+		moveable = 0
+		Orientation = "CENTER"
+		guiButtonType = {
+			name = "background"
+			quadTextureSprite = "SandboxFloaterBackground"
+			position = { 0 0 }
+		}
+		iconType = {
+			name = "banner"
+			spriteType = "GFX_default_popup_banner"
+			position = { 63 42 }
+			Orientation = "UPPER_LEFT"
+		}
+		instantTextBoxType = {
+			name = "title"
+			position = { 63 50 }
+			font = "vic_22_bl"
+			borderSize = { 4 8 }
+			maxsize = { 514 32 }
+			format = centre
+		}
+		instantTextBoxType = {
+			name = "hint"
+			position = { 30 92 }
+			font = "vic_18"
+			maxsize = { 580 20 }
+			format = centre
+		}
+		instantTextBoxType = {
+			name = "list_label"
+			position = { 30 120 }
+			font = "vic_18"
+			maxsize = { 200 20 }
+			format = left
+		}
+		instantTextBoxType = {
+			name = "units_label"
+			position = { 260 120 }
+			font = "vic_18"
+			maxsize = { 350 20 }
+			format = left
+		}
+		instantTextBoxType = {
+			name = "row_text"
+			position = { 0 0 }
+			font = "vic_18"
+			maxsize = { 200 20 }
+			format = left
+		}
+		instantTextBoxType = {
+			name = "name_label"
+			position = { 260 150 }
+			font = "vic_18"
+			maxsize = { 66 20 }
+			format = left
+		}
+		editBoxType = {
+			name = "name_edit"
+			position = { 330 144 }
+			size = { 280 32 }
+			textureFile = "gfx\\interface\\small_tiles_dialog.dds"
+			font = "vic_18"
+			borderSize = { 8 4 }
+			text = ""
+			orientation = "UPPER_LEFT"
+		}
+		guiButtonType = {
+			name = "list_prev"
+			position = { 30 428 }
+			quadTextureSprite = "GFX_slider_left"
+		}
+		instantTextBoxType = {
+			name = "list_page"
+			position = { 56 428 }
+			font = "vic_18"
+			maxsize = { 148 20 }
+			format = centre
+		}
+		guiButtonType = {
+			name = "list_next"
+			position = { 208 428 }
+			quadTextureSprite = "GFX_slider_right"
+		}
+		guiButtonType = {
+			name = "unit_prev"
+			position = { 260 428 }
+			quadTextureSprite = "GFX_slider_left"
+		}
+		instantTextBoxType = {
+			name = "unit_page"
+			position = { 286 428 }
+			font = "vic_18"
+			maxsize = { 300 20 }
+			format = centre
+		}
+		guiButtonType = {
+			name = "unit_next"
+			position = { 590 428 }
+			quadTextureSprite = "GFX_slider_right"
+		}
+		guiButtonType = {
+			name = "minus"
+			position = { 0 0 }
+			quadTextureSprite = "GFX_slider_left"
+		}
+		guiButtonType = {
+			name = "plus"
+			position = { 0 0 }
+			quadTextureSprite = "GFX_slider_right"
+		}
+		instantTextBoxType = {
+			name = "location"
+			position = { 30 460 }
+			font = "vic_18"
+			maxsize = { 580 20 }
+			format = centre
+		}
+		instantTextBoxType = {
+			name = "status"
+			position = { 30 482 }
+			font = "vic_18"
+			maxsize = { 580 20 }
+			format = centre
+		}
+		guiButtonType = {
+			name = "new_template"
+			position = { 25 510 }
+			quadTextureSprite = "GFX_button_standard_144"
+			buttonText = "vanilla_template_new"
+			buttonFont = "vic_18_black"
+		}
+		guiButtonType = {
+			name = "delete_template"
+			position = { 177 510 }
+			quadTextureSprite = "GFX_button_standard_144"
+			buttonText = "vanilla_template_delete"
+			buttonFont = "vic_18_black"
+		}
+		guiButtonType = {
+			name = "fill_army"
+			position = { 329 510 }
+			quadTextureSprite = "GFX_button_standard_144"
+			buttonText = "vanilla_template_fill"
+			buttonFont = "vic_18_black"
+		}
+		guiButtonType = {
+			name = "train_army"
+			position = { 481 510 }
+			quadTextureSprite = "GFX_button_standard_144"
+			buttonText = "vanilla_template_train"
+			buttonFont = "vic_18_black"
+		}
+		guiButtonType = {
+			name = "close"
+			position = { 248 544 }
+			quadTextureSprite = "GFX_button_standard_144"
+			buttonText = "vanilla_template_close"
+			buttonFont = "vic_18_black"
+		}
+	}
 }

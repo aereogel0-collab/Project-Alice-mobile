@@ -1302,3 +1302,27 @@ vanilla_free_trade_until;El tratado dura hasta el $date$.
 vanilla_budget_balance;Equilibrar
 vanilla_budget_balance_tip;Pone impuestos y gastos como lo haría la IA para tu país. Los aranceles no cambian. Después puedes mover cualquier barra.
 vanilla_budget_how_it_works;Cada barra de gasto es la parte del tesoro que se gasta cada día. Si suman más de lo que tienes, todo se paga a un nivel menor; no se pide ningún préstamo salvo que lo pidas aquí.
+vanilla_time_played;Tiempo jugado: $x$ h $y$ min
+vanilla_template_button;Plantillas
+vanilla_template_button_tip;Plantillas de ejército: elige cuántas unidades de cada tipo debe tener un ejército y recluta todo con un toque.
+vanilla_template_title;Plantillas de ejército
+vanilla_template_hint;Elige una plantilla, pon cuántas unidades de cada tipo y recluta.
+vanilla_template_list;Plantillas
+vanilla_template_units;Unidades de esta plantilla
+vanilla_template_name;Nombre
+vanilla_template_new;Nueva plantilla
+vanilla_template_delete;Borrar
+vanilla_template_fill;Completar ejército
+vanilla_template_train;Reclutar ejército
+vanilla_template_close;Cerrar
+vanilla_template_default_name;Plantilla
+vanilla_template_gather;Los nuevos ejércitos se reúnen en $x$ (toca una de tus provincias en el mapa para cambiarlo)
+vanilla_template_train_tip;Recluta todas las unidades de la plantilla con soldados de tus provincias conectadas por tierra; se reúnen en la provincia indicada bajo la lista.
+vanilla_template_fill_tip;Recluta solo lo que le falta al ejército seleccionado para igualar la plantilla. Las unidades se unen al ejército donde está.
+vanilla_template_fill_select;Primero selecciona uno de tus ejércitos en el mapa.
+vanilla_template_none_yet;Aún no hay plantillas: toca Nueva plantilla.
+vanilla_template_pick;Toca una plantilla a la izquierda.
+vanilla_template_all;Reclutando las $x$ unidades.
+vanilla_template_some;Reclutando $x$ de $y$ unidades: no hay soldados suficientes cerca para el resto.
+vanilla_template_no_soldiers;No se pudo reclutar nada: faltan soldados (o dinero) cerca.
+vanilla_template_nothing_missing;Nada que reclutar: el ejército ya coincide con la plantilla.

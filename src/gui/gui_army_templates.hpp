@@ -1,0 +1,639 @@
+#pragma once
+// Army templates (military tab -> "Templates"): a template is how many of each land unit an army should have.
+// "Train army" queues all of its units (they gather in the selected province of yours, or the capital);
+// "Fill selected army" queues only what the selected army is missing, and the new units join it.
+// Templates are the macro builder's (state.ui_state.templates), kept per scenario in the templates folder.
+
+#include "gui_element_types.hpp"
+#include "gui_custom_flags.hpp"
+#include "simple_fs.hpp"
+#include "text.hpp"
+
+namespace ui {
+
+struct army_templates_state {
+	bool loaded = false;
+	int32_t first_template = 0;
+	int32_t first_unit = 0;
+	std::string status;
+};
+inline army_templates_state army_templates;
+
+inline constexpr int32_t army_templates_list_rows = 9;
+inline constexpr int32_t army_templates_unit_rows = 8;
+
+inline void army_templates_load(sys::state& state) {
+	if(army_templates.loaded)
+		return;
+	army_templates.loaded = true;
+	if(!state.ui_state.templates.empty())
+		return; // already read by the macro builder
+	auto sdir = simple_fs::get_or_create_templates_directory();
+	if(auto f = simple_fs::open_file(sdir, state.loaded_scenario_file); f) {
+		auto contents = simple_fs::view_contents(*f);
+		if(contents.file_size % sizeof(sys::macro_builder_template) != 0)
+			return; // written with another layout: ignore it
+		uint32_t num = std::min(uint32_t(contents.file_size / sizeof(sys::macro_builder_template)), uint32_t(1024));
+		state.ui_state.templates.resize(num);
+		std::memcpy(state.ui_state.templates.data(), contents.data, num * sizeof(sys::macro_builder_template));
+		for(auto& t : state.ui_state.templates)
+			t.name[sizeof(t.name) - 1] = 0;
+	}
+	if(state.ui_state.current_template >= int32_t(state.ui_state.templates.size()))
+		state.ui_state.current_template = -1;
+}
+
+inline void army_templates_save(sys::state& state) {
+	auto sdir = simple_fs::get_or_create_templates_directory();
+	simple_fs::write_file(sdir, state.loaded_scenario_file, reinterpret_cast<char const*>(state.ui_state.templates.data()),
+		uint32_t(state.ui_state.templates.size() * sizeof(sys::macro_builder_template)));
+}
+
+inline sys::macro_builder_template* army_templates_current(sys::state& state) {
+	auto i = state.ui_state.current_template;
+	if(i < 0 || i >= int32_t(state.ui_state.templates.size()))
+		return nullptr;
+	return &state.ui_state.templates[size_t(i)];
+}
+
+inline int32_t army_templates_total(sys::macro_builder_template const& t) {
+	int32_t total = 0;
+	for(auto a : t.amounts)
+		total += a;
+	return total;
+}
+
+inline std::string army_templates_name(sys::macro_builder_template const& t) {
+	auto n = std::string(t.name, strnlen(t.name, sizeof(t.name)));
+	return n.empty() ? std::string("-") : n;
+}
+
+// land units the player can build now (as the macro builder: from type 2 on)
+inline std::vector<dcon::unit_type_id> army_templates_unit_types(sys::state& state) {
+	std::vector<dcon::unit_type_id> result;
+	auto const n = state.local_player_nation;
+	auto const count = std::min(uint32_t(state.military_definitions.unit_base_definitions.size()), sys::macro_builder_template::max_types);
+	for(uint32_t i = 2; i < count; ++i) {
+		dcon::unit_type_id id{ dcon::unit_type_id::value_base_t(i) };
+		auto const& def = state.military_definitions.unit_base_definitions[id];
+		if(def.is_land && (def.active || state.world.nation_get_active_unit(n, id)))
+			result.push_back(id);
+	}
+	return result;
+}
+
+// where "Train army" gathers the new units: the selected province if it is yours, else the capital
+inline dcon::province_id army_templates_gather_province(sys::state& state) {
+	auto const n = state.local_player_nation;
+	auto p = state.map_state.selected_province;
+	if(p && p.index() < state.province_definitions.first_sea_province.index() && state.world.province_get_nation_from_province_ownership(p) == n)
+		return p;
+	return state.world.nation_get_capital(n);
+}
+
+inline dcon::army_id army_templates_selected_army(sys::state& state) {
+	if(state.selected_armies.size() != 1)
+		return dcon::army_id{};
+	auto a = state.selected_armies[0];
+	if(!a || state.world.army_get_controller_from_army_control(a) != state.local_player_nation)
+		return dcon::army_id{};
+	if(!state.world.army_get_location_from_army_location(a) || state.world.army_get_navy_from_army_transport(a))
+		return dcon::army_id{};
+	return a;
+}
+
+inline void army_templates_report(sys::state& state, int32_t queued, int32_t wanted) {
+	text::substitution_map m;
+	text::add_to_substitution_map(m, text::variable_type::x, int64_t(queued));
+	text::add_to_substitution_map(m, text::variable_type::y, int64_t(wanted));
+	if(wanted <= 0)
+		army_templates.status = text::produce_simple_string(state, "vanilla_template_nothing_missing");
+	else if(queued <= 0)
+		army_templates.status = text::produce_simple_string(state, "vanilla_template_no_soldiers");
+	else if(queued < wanted)
+		army_templates.status = text::resolve_string_substitution(state, "vanilla_template_some", m);
+	else
+		army_templates.status = text::resolve_string_substitution(state, "vanilla_template_all", m);
+}
+
+inline void army_templates_refresh(sys::state& state);
+
+// ---------------------------------------------------------------------------------------------------------------------
+// left: the templates
+
+class army_template_row : public element_base {
+public:
+	int32_t slot = 0;
+	custom_flags_text* label = nullptr;
+	int32_t index(sys::state& state) const {
+		auto i = army_templates.first_template + slot;
+		return i < int32_t(state.ui_state.templates.size()) ? i : -1;
+	}
+	void on_update(sys::state& state) noexcept override {
+		auto i = index(state);
+		if(label) {
+			if(i < 0) {
+				label->set_text(state, "");
+			} else {
+				auto const& t = state.ui_state.templates[size_t(i)];
+				label->set_text(state, army_templates_name(t) + " (" + std::to_string(army_templates_total(t)) + ")");
+			}
+		}
+	}
+	void render(sys::state& state, int32_t x, int32_t y) noexcept override {
+		auto i = index(state);
+		if(i < 0)
+			return;
+		bool const selected = i == state.ui_state.current_template;
+		custom_release_fill(state, float(x), float(y), float(base_data.size.x), float(base_data.size.y), selected ? 0x2A4A6Au : 0x30302Cu);
+		custom_release_frame(state, float(x), float(y), float(base_data.size.x), float(base_data.size.y), 1.0f,
+			selected ? 0.95f : 0.45f, selected ? 0.82f : 0.42f, selected ? 0.35f : 0.36f);
+	}
+	message_result test_mouse(sys::state& state, int32_t x, int32_t y, mouse_probe_type type) noexcept override {
+		if(index(state) < 0)
+			return message_result::unseen;
+		return type == mouse_probe_type::click ? message_result::consumed : message_result::unseen;
+	}
+	message_result on_lbutton_down(sys::state& state, int32_t x, int32_t y, sys::key_modifiers mods) noexcept override {
+		auto i = index(state);
+		if(i < 0)
+			return message_result::unseen;
+		custom_release_click_sound(state);
+		state.ui_state.current_template = i;
+		army_templates.status.clear();
+		army_templates_refresh(state);
+		return message_result::consumed;
+	}
+};
+
+// ---------------------------------------------------------------------------------------------------------------------
+// right: how many of each unit
+
+class army_template_unit_bg : public element_base {
+public:
+	int32_t slot = 0;
+	void render(sys::state& state, int32_t x, int32_t y) noexcept override {
+		auto types = army_templates_unit_types(state);
+		if(army_templates.first_unit + slot >= int32_t(types.size()) || !army_templates_current(state))
+			return;
+		custom_release_fill(state, float(x), float(y), float(base_data.size.x), float(base_data.size.y), (slot % 2) ? 0x2C2C28u : 0x34342Fu);
+	}
+};
+
+class army_template_unit_name : public custom_flags_text {
+public:
+	int32_t slot = 0;
+	void on_update(sys::state& state) noexcept override {
+		auto types = army_templates_unit_types(state);
+		auto i = army_templates.first_unit + slot;
+		if(i >= int32_t(types.size()) || !army_templates_current(state)) {
+			set_text(state, "");
+			return;
+		}
+		set_text(state, text::produce_simple_string(state, state.military_definitions.unit_base_definitions[types[size_t(i)]].name));
+	}
+};
+
+class army_template_unit_count : public custom_flags_text {
+public:
+	int32_t slot = 0;
+	void on_update(sys::state& state) noexcept override {
+		auto types = army_templates_unit_types(state);
+		auto i = army_templates.first_unit + slot;
+		auto* t = army_templates_current(state);
+		if(i >= int32_t(types.size()) || !t) {
+			set_text(state, "");
+			return;
+		}
+		set_text(state, std::to_string(int32_t(t->amounts[types[size_t(i)].index()])));
+	}
+};
+
+class army_template_unit_change : public button_element_base {
+public:
+	int32_t slot = 0;
+	int32_t delta = 1;
+	dcon::unit_type_id type(sys::state& state) const {
+		auto types = army_templates_unit_types(state);
+		auto i = army_templates.first_unit + slot;
+		return i < int32_t(types.size()) ? types[size_t(i)] : dcon::unit_type_id{};
+	}
+	void on_update(sys::state& state) noexcept override {
+		auto* t = army_templates_current(state);
+		auto id = type(state);
+		set_visible(state, t != nullptr && bool(id));
+		if(t && id) {
+			auto v = int32_t(t->amounts[id.index()]);
+			disabled = delta < 0 ? v <= 0 : v >= 99;
+		}
+	}
+	void button_action(sys::state& state) noexcept override {
+		auto* t = army_templates_current(state);
+		auto id = type(state);
+		if(!t || !id)
+			return;
+		auto& v = t->amounts[id.index()];
+		v = uint8_t(std::clamp(int32_t(v) + delta, 0, 99));
+		army_templates.status.clear();
+		army_templates_save(state);
+		army_templates_refresh(state);
+	}
+};
+
+class army_template_name_edit : public edit_box_element_base {
+public:
+	void edit_box_update(sys::state& state, std::u16string_view s) noexcept override {
+		auto* t = army_templates_current(state);
+		if(!t)
+			return;
+		auto utf8 = simple_fs::utf16_to_utf8(s);
+		// cut at a whole character that fits (23 bytes + the ending zero)
+		size_t n = std::min(utf8.size(), sizeof(t->name) - 1);
+		while(n > 0 && n < utf8.size() && (uint8_t(utf8[n]) & 0xC0) == 0x80)
+			--n;
+		std::memset(t->name, 0, sizeof(t->name));
+		std::memcpy(t->name, utf8.data(), n);
+		army_templates_save(state);
+		if(state.ui_state.army_templates_window) // the rows show the new name (the box keeps its own text)
+			state.ui_state.army_templates_window->impl_on_update(state);
+	}
+	void on_update(sys::state& state) noexcept override {
+		auto* t = army_templates_current(state);
+		set_visible(state, t != nullptr);
+	}
+	void show_name(sys::state& state) {
+		auto* t = army_templates_current(state);
+		set_text(state, t ? simple_fs::utf8_to_utf16(std::string(t->name, strnlen(t->name, sizeof(t->name)))) : std::u16string{});
+	}
+};
+
+// ---------------------------------------------------------------------------------------------------------------------
+// texts and buttons of the window
+
+class army_templates_key_text : public custom_flags_text {
+public:
+	std::string_view key;
+	void on_update(sys::state& state) noexcept override {
+		set_text(state, text::produce_simple_string(state, key));
+	}
+};
+
+class army_templates_title : public simple_text_element_base {
+public:
+	void on_update(sys::state& state) noexcept override {
+		set_text(state, text::produce_simple_string(state, "vanilla_template_title"));
+	}
+};
+
+class army_templates_page_text : public custom_flags_text {
+public:
+	bool units = false;
+	void on_update(sys::state& state) noexcept override {
+		int32_t total = units ? int32_t(army_templates_unit_types(state).size()) : int32_t(state.ui_state.templates.size());
+		int32_t rows = units ? army_templates_unit_rows : army_templates_list_rows;
+		int32_t first = units ? army_templates.first_unit : army_templates.first_template;
+		if(units && !army_templates_current(state)) {
+			set_text(state, "");
+			return;
+		}
+		if(total <= rows) {
+			set_text(state, "");
+			return;
+		}
+		set_text(state, std::to_string(first / rows + 1) + " / " + std::to_string((total + rows - 1) / rows));
+	}
+};
+
+class army_templates_page_button : public button_element_base {
+public:
+	bool units = false;
+	int32_t direction = 1;
+	void on_update(sys::state& state) noexcept override {
+		int32_t total = units ? int32_t(army_templates_unit_types(state).size()) : int32_t(state.ui_state.templates.size());
+		int32_t rows = units ? army_templates_unit_rows : army_templates_list_rows;
+		int32_t first = units ? army_templates.first_unit : army_templates.first_template;
+		set_visible(state, total > rows && (!units || army_templates_current(state)));
+		disabled = direction < 0 ? first <= 0 : first + rows >= total;
+	}
+	void button_action(sys::state& state) noexcept override {
+		int32_t total = units ? int32_t(army_templates_unit_types(state).size()) : int32_t(state.ui_state.templates.size());
+		int32_t rows = units ? army_templates_unit_rows : army_templates_list_rows;
+		int32_t& first = units ? army_templates.first_unit : army_templates.first_template;
+		first = std::clamp(first + direction * rows, 0, std::max(0, total - 1));
+		first -= first % rows;
+		army_templates_refresh(state);
+	}
+};
+
+class army_templates_location_text : public custom_flags_text {
+public:
+	void on_update(sys::state& state) noexcept override {
+		auto p = army_templates_gather_province(state);
+		if(!p) {
+			set_text(state, "");
+			return;
+		}
+		text::substitution_map m;
+		text::add_to_substitution_map(m, text::variable_type::x, p);
+		set_text(state, text::resolve_string_substitution(state, "vanilla_template_gather", m));
+	}
+};
+
+class army_templates_status_text : public custom_flags_text {
+public:
+	void on_update(sys::state& state) noexcept override {
+		if(!army_templates.status.empty()) {
+			set_text(state, army_templates.status);
+		} else if(!army_templates_current(state)) {
+			set_text(state, text::produce_simple_string(state, state.ui_state.templates.empty() ? "vanilla_template_none_yet" : "vanilla_template_pick"));
+		} else {
+			set_text(state, "");
+		}
+	}
+};
+
+class army_templates_new_button : public button_element_base {
+public:
+	void on_update(sys::state& state) noexcept override {
+		disabled = state.ui_state.templates.size() >= 1024;
+	}
+	void button_action(sys::state& state) noexcept override {
+		sys::macro_builder_template t{};
+		std::memset(&t, 0, sizeof(t));
+		t.source = state.local_player_nation;
+		auto name = text::produce_simple_string(state, "vanilla_template_default_name") + " " + std::to_string(state.ui_state.templates.size() + 1);
+		std::memcpy(t.name, name.data(), std::min(name.size(), sizeof(t.name) - 1));
+		state.ui_state.templates.push_back(t);
+		state.ui_state.current_template = int32_t(state.ui_state.templates.size()) - 1;
+		army_templates.first_template = state.ui_state.current_template - state.ui_state.current_template % army_templates_list_rows;
+		army_templates.first_unit = 0;
+		army_templates.status.clear();
+		army_templates_save(state);
+		army_templates_refresh(state);
+	}
+};
+
+class army_templates_delete_button : public button_element_base {
+public:
+	void on_update(sys::state& state) noexcept override {
+		disabled = army_templates_current(state) == nullptr;
+	}
+	void button_action(sys::state& state) noexcept override {
+		auto i = state.ui_state.current_template;
+		if(i < 0 || i >= int32_t(state.ui_state.templates.size()))
+			return;
+		state.ui_state.templates.erase(state.ui_state.templates.begin() + i);
+		state.ui_state.current_template = -1;
+		army_templates.first_template = std::min(army_templates.first_template, std::max(0, int32_t(state.ui_state.templates.size()) - 1));
+		army_templates.first_template -= army_templates.first_template % army_templates_list_rows;
+		army_templates.status.clear();
+		army_templates_save(state);
+		army_templates_refresh(state);
+	}
+};
+
+class army_templates_train_button : public button_element_base {
+public:
+	void on_update(sys::state& state) noexcept override {
+		auto* t = army_templates_current(state);
+		disabled = !t || army_templates_total(*t) == 0 || !army_templates_gather_province(state);
+	}
+	void button_action(sys::state& state) noexcept override {
+		auto* t = army_templates_current(state);
+		auto target = army_templates_gather_province(state);
+		if(!t || !target)
+			return;
+		std::vector<dcon::province_id> provinces;
+		state.fill_vector_of_connected_provinces(target, true, provinces);
+		std::array<uint8_t, sys::macro_builder_template::max_types> current{};
+		current.fill(0);
+		int32_t queued = provinces.empty() ? 0 : state.build_up_to_template_land(*t, target, provinces, current);
+		army_templates_report(state, queued, army_templates_total(*t));
+		army_templates_refresh(state);
+	}
+	tooltip_behavior has_tooltip(sys::state& state) noexcept override {
+		return tooltip_behavior::variable_tooltip;
+	}
+	void update_tooltip(sys::state& state, int32_t x, int32_t y, text::columnar_layout& contents) noexcept override {
+		text::add_line(state, contents, "vanilla_template_train_tip");
+	}
+};
+
+class army_templates_fill_button : public button_element_base {
+public:
+	void on_update(sys::state& state) noexcept override {
+		auto* t = army_templates_current(state);
+		disabled = !t || army_templates_total(*t) == 0 || !army_templates_selected_army(state);
+	}
+	void button_action(sys::state& state) noexcept override {
+		auto* t = army_templates_current(state);
+		auto a = army_templates_selected_army(state);
+		if(!t || !a)
+			return;
+		auto location = state.world.army_get_location_from_army_location(a);
+		std::array<uint8_t, sys::macro_builder_template::max_types> current{};
+		current.fill(0);
+		for(auto reg : state.world.army_get_army_membership(a)) {
+			auto i = reg.get_regiment().get_type().index();
+			if(i >= 0 && i < int32_t(current.size()) && current[size_t(i)] < 255)
+				current[size_t(i)] += 1;
+		}
+		int32_t missing = 0;
+		for(size_t i = 0; i < current.size(); ++i)
+			missing += std::max(0, int32_t(t->amounts[i]) - int32_t(current[i]));
+		std::vector<dcon::province_id> provinces;
+		state.fill_vector_of_connected_provinces(location, true, provinces);
+		int32_t queued = (provinces.empty() || missing == 0) ? 0 : state.build_up_to_template_land(*t, location, provinces, current);
+		army_templates_report(state, queued, missing);
+		army_templates_refresh(state);
+	}
+	tooltip_behavior has_tooltip(sys::state& state) noexcept override {
+		return tooltip_behavior::variable_tooltip;
+	}
+	void update_tooltip(sys::state& state, int32_t x, int32_t y, text::columnar_layout& contents) noexcept override {
+		text::add_line(state, contents, army_templates_selected_army(state) ? "vanilla_template_fill_tip" : "vanilla_template_fill_select");
+	}
+};
+
+class army_templates_close_button : public button_element_base {
+public:
+	void button_action(sys::state& state) noexcept override {
+		if(parent)
+			parent->set_visible(state, false);
+	}
+};
+
+// ---------------------------------------------------------------------------------------------------------------------
+
+class army_templates_window : public window_element_base {
+public:
+	dcon::gui_def_id row_text_def{};
+	dcon::gui_def_id minus_def{};
+	dcon::gui_def_id plus_def{};
+	army_template_name_edit* name_edit = nullptr;
+
+	void on_create(sys::state& state) noexcept override {
+		window_element_base::on_create(state);
+		// template rows (left) and unit rows (right), built from the window's own text and arrow definitions
+		for(int32_t i = 0; i < army_templates_list_rows; ++i) {
+			auto row = std::make_unique<army_template_row>();
+			row->slot = i;
+			row->base_data.position = xy_pair{ 30, int16_t(146 + i * 30) };
+			row->base_data.size = xy_pair{ 200, 28 };
+			auto* r = row.get();
+			add_child_to_front(std::move(row));
+			if(row_text_def) {
+				auto t = custom_flags_make_text(state, row_text_def, 38, int16_t(150 + i * 30), 186, 20);
+				r->label = t.get();
+				add_child_to_front(std::move(t));
+			}
+		}
+		for(int32_t i = 0; i < army_templates_unit_rows; ++i) {
+			int16_t const y = int16_t(186 + i * 30);
+			auto bg = std::make_unique<army_template_unit_bg>();
+			bg->slot = i;
+			bg->base_data.position = xy_pair{ 260, y };
+			bg->base_data.size = xy_pair{ 350, 28 };
+			add_child_to_front(std::move(bg));
+			if(row_text_def) {
+				auto name = make_element_by_type<army_template_unit_name>(state, row_text_def);
+				name->slot = i;
+				name->base_data.position = xy_pair{ 268, int16_t(y + 4) };
+				name->base_data.size = xy_pair{ 220, 20 };
+				add_child_to_front(std::move(name));
+				auto count = make_element_by_type<army_template_unit_count>(state, row_text_def);
+				count->slot = i;
+				count->base_data.position = xy_pair{ 526, int16_t(y + 4) };
+				count->base_data.size = xy_pair{ 40, 20 };
+				add_child_to_front(std::move(count));
+			}
+			if(minus_def) {
+				auto b = make_element_by_type<army_template_unit_change>(state, minus_def);
+				b->slot = i;
+				b->delta = -1;
+				b->base_data.position = xy_pair{ 500, int16_t(y + 4) };
+				add_child_to_front(std::move(b));
+			}
+			if(plus_def) {
+				auto b = make_element_by_type<army_template_unit_change>(state, plus_def);
+				b->slot = i;
+				b->delta = 1;
+				b->base_data.position = xy_pair{ 568, int16_t(y + 4) };
+				add_child_to_front(std::move(b));
+			}
+		}
+	}
+
+	std::unique_ptr<element_base> make_child(sys::state& state, std::string_view name, dcon::gui_def_id id) noexcept override {
+		auto key_text = [&](std::string_view key) {
+			auto t = make_element_by_type<army_templates_key_text>(state, id);
+			t->key = key;
+			return t;
+		};
+		if(name == "background") {
+			auto ptr = make_element_by_type<opaque_element_base>(state, id);
+			ptr->base_data.size = base_data.size;
+			return ptr;
+		} else if(name == "banner") {
+			return make_element_by_type<image_element_base>(state, id);
+		} else if(name == "title") {
+			return make_element_by_type<army_templates_title>(state, id);
+		} else if(name == "hint") {
+			return key_text("vanilla_template_hint");
+		} else if(name == "list_label") {
+			return key_text("vanilla_template_list");
+		} else if(name == "units_label") {
+			return key_text("vanilla_template_units");
+		} else if(name == "name_label") {
+			return key_text("vanilla_template_name");
+		} else if(name == "row_text") {
+			row_text_def = id;
+			return nullptr;
+		} else if(name == "minus") {
+			minus_def = id;
+			return nullptr;
+		} else if(name == "plus") {
+			plus_def = id;
+			return nullptr;
+		} else if(name == "name_edit") {
+			auto ptr = make_element_by_type<army_template_name_edit>(state, id);
+			name_edit = ptr.get();
+			return ptr;
+		} else if(name == "list_prev" || name == "list_next" || name == "unit_prev" || name == "unit_next") {
+			auto ptr = make_element_by_type<army_templates_page_button>(state, id);
+			ptr->units = name.substr(0, 4) == "unit";
+			ptr->direction = name.substr(name.size() - 4) == "prev" ? -1 : 1;
+			return ptr;
+		} else if(name == "list_page" || name == "unit_page") {
+			auto ptr = make_element_by_type<army_templates_page_text>(state, id);
+			ptr->units = name == "unit_page";
+			return ptr;
+		} else if(name == "location") {
+			return make_element_by_type<army_templates_location_text>(state, id);
+		} else if(name == "status") {
+			return make_element_by_type<army_templates_status_text>(state, id);
+		} else if(name == "new_template") {
+			return make_element_by_type<army_templates_new_button>(state, id);
+		} else if(name == "delete_template") {
+			return make_element_by_type<army_templates_delete_button>(state, id);
+		} else if(name == "fill_army") {
+			return make_element_by_type<army_templates_fill_button>(state, id);
+		} else if(name == "train_army") {
+			return make_element_by_type<army_templates_train_button>(state, id);
+		} else if(name == "close") {
+			return make_element_by_type<army_templates_close_button>(state, id);
+		}
+		return nullptr;
+	}
+	// taps on empty parts of the window stay in it
+	message_result test_mouse(sys::state& state, int32_t x, int32_t y, mouse_probe_type type) noexcept override {
+		return message_result::consumed;
+	}
+	void show_current_name(sys::state& state) {
+		if(name_edit)
+			name_edit->show_name(state);
+	}
+};
+
+inline void army_templates_refresh(sys::state& state) {
+	if(state.ui_state.army_templates_window) {
+		static_cast<army_templates_window*>(state.ui_state.army_templates_window)->show_current_name(state);
+		state.ui_state.army_templates_window->impl_on_update(state);
+	}
+}
+
+inline void open_army_templates(sys::state& state) {
+	army_templates_load(state);
+	if(!state.ui_state.army_templates_window) {
+		auto it = state.ui_state.defs_by_name.find(state.lookup_key("alice_army_templates_window"));
+		if(it == state.ui_state.defs_by_name.end())
+			return;
+		auto window = make_element_by_type<army_templates_window>(state, it->second.definition);
+		state.ui_state.army_templates_window = window.get();
+		state.ui_state.root->add_child_to_front(std::move(window));
+	}
+	army_templates.status.clear();
+	state.ui_state.army_templates_window->set_visible(state, true);
+	state.ui_state.root->move_child_to_front(state.ui_state.army_templates_window);
+	army_templates_refresh(state);
+}
+
+// military tab, next to "Build new army"
+class army_templates_open_button : public button_element_base {
+public:
+	void on_reset_text(sys::state& state) noexcept override {
+		button_element_base::on_reset_text(state);
+		set_button_text(state, text::produce_simple_string(state, "vanilla_template_button"));
+	}
+	void button_action(sys::state& state) noexcept override {
+		open_army_templates(state);
+	}
+	tooltip_behavior has_tooltip(sys::state& state) noexcept override {
+		return tooltip_behavior::variable_tooltip;
+	}
+	void update_tooltip(sys::state& state, int32_t x, int32_t y, text::columnar_layout& contents) noexcept override {
+		text::add_line(state, contents, "vanilla_template_button_tip");
+	}
+};
+
+} // namespace ui

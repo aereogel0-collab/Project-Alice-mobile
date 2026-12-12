@@ -21,7 +21,10 @@ template<class T>
 class military_units_window : public window_element_base {
 private:
 	image_element_base* cdts_icon = nullptr;
+	element_base* build_new_button = nullptr;
+	dcon::gui_def_id build_new_def{};
 public:
+	void on_create(sys::state& state) noexcept override;
 	std::unique_ptr<element_base> make_child(sys::state& state, std::string_view name, dcon::gui_def_id id) noexcept override;
 	message_result get(sys::state& state, Cyto::Any& payload) noexcept override;
 

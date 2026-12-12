@@ -631,6 +631,7 @@ struct main_menu_message_setting_header_contents_t : public ui::element_base {
 };
 struct main_menu_base_t : public layout_window_element {
 // BEGIN base::variables
+	std::unique_ptr<template_label> play_time; // "Time played: ..." where the decorative end icon was
 // END
 	ankerl::unordered_dense::map<std::string, std::unique_ptr<ui::lua_scripted_element>> scripted_elements;
 	std::unique_ptr<template_bg_graphic> bg_extension;
@@ -1151,6 +1152,13 @@ void main_menu_base_t::on_hide(sys::state& state) noexcept {
 }
 void main_menu_base_t::on_update(sys::state& state) noexcept {
 // BEGIN base::update
+	if(play_time) {
+		auto const total_minutes = int64_t(state.play_time_seconds / 60.0);
+		text::substitution_map m;
+		text::add_to_substitution_map(m, text::variable_type::x, int64_t(total_minutes / 60));
+		text::add_to_substitution_map(m, text::variable_type::y, int64_t(total_minutes % 60));
+		play_time->set_text(state, text::resolve_string_substitution(state, "vanilla_time_played", m));
+	}
 // END
 	remake_layout(state, true);
 }
@@ -1581,6 +1589,31 @@ void main_menu_base_t::on_create(sys::state& state) noexcept {
 	page_text_color = win_data.page_text_color;
 	create_layout_level(state, layout, win_data.layout_data, win_data.layout_data_size);
 // BEGIN base::create
+	// total time played, in the layout slot of the decorative end icon (between the buttons and the save name)
+	if(end_icon && save_name_label) {
+		play_time = std::make_unique<template_label>();
+		play_time->parent = this;
+		play_time->template_id = save_name_label->template_id;
+		play_time->base_data.size.x = int16_t(std::max(int32_t(end_icon->base_data.size.x), int32_t(save_name_label->base_data.size.x)));
+		play_time->base_data.size.y = int16_t(std::max(int32_t(end_icon->base_data.size.y), int32_t(save_name_label->base_data.size.y)));
+		play_time->on_create(state);
+		ui::element_base* const old_ptr = end_icon.get();
+		ui::element_base* const new_ptr = play_time.get();
+		auto replace = [&](auto& self, layout_level& lvl) -> bool {
+			for(auto& item : lvl.contents) {
+				if(auto* c = std::get_if<layout_control>(&item); c && c->ptr == old_ptr) {
+					c->ptr = new_ptr;
+					c->fill_x = true;
+					return true;
+				}
+				if(auto* sl = std::get_if<sub_layout>(&item); sl && sl->layout && self(self, *sl->layout))
+					return true;
+			}
+			return false;
+		};
+		if(!replace(replace, layout))
+			play_time.reset(); // no slot found: leave the menu as it was
+	}
 // END
 }
 std::unique_ptr<ui::element_base> make_main_menu_base(sys::state& state) {

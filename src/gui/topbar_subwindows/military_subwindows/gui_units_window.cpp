@@ -9,6 +9,7 @@
 #include "gui_common_elements.hpp"
 #include "economy.hpp"
 #include "game_scene.hpp"
+#include "gui_army_templates.hpp"
 
 
 namespace ui {
@@ -906,6 +907,8 @@ std::unique_ptr<element_base> military_units_window<T>::make_child(sys::state& s
 		return make_element_by_type<military_units_sortby_strength>(state, id);
 	} else if(name == "build_new") {
 		auto ptr = make_element_by_type<build_unit_button<T>>(state, id);
+		build_new_button = ptr.get();
+		build_new_def = id;
 		if constexpr(std::is_same_v<T, dcon::army_id>) {
 			ptr->set_button_text(state, text::produce_simple_string(state, "military_build_army_label"));
 		} else {
@@ -918,6 +921,49 @@ std::unique_ptr<element_base> military_units_window<T>::make_child(sys::state& s
 		return nullptr;
 	}
 }
+// armies: a "Templates" button (army templates) beside "Build new army", in the first free spot around it
+template<class T>
+void military_units_window<T>::on_create(sys::state& state) noexcept {
+	window_element_base::on_create(state);
+	if constexpr(std::is_same_v<T, dcon::army_id>) {
+		if(!build_new_button || !build_new_def)
+			return;
+		auto button = make_element_by_type<army_templates_open_button>(state, build_new_def);
+		auto const b = build_new_button->base_data;
+		int32_t const w = b.size.x;
+		int32_t const h = b.size.y;
+		auto overlaps = [&](int32_t x, int32_t y) {
+			if(x < 0 || y < 0 || x + w > base_data.size.x || y + h > base_data.size.y)
+				return true;
+			for(auto& c : children) {
+				if(c.get() == build_new_button || !c->is_visible())
+					continue;
+				auto const& d = c->base_data;
+				if(int32_t(d.size.x) * int32_t(d.size.y) * 2 > int32_t(base_data.size.x) * int32_t(base_data.size.y))
+					continue; // a background
+				if(x < d.position.x + d.size.x && d.position.x < x + w && y < d.position.y + d.size.y && d.position.y < y + h)
+					return true;
+			}
+			return false;
+		};
+		xy_pair const candidates[] = {
+			xy_pair{ int16_t(b.position.x - w - 4), b.position.y },
+			xy_pair{ int16_t(b.position.x + w + 4), b.position.y },
+			xy_pair{ b.position.x, int16_t(b.position.y - h - 2) },
+			xy_pair{ b.position.x, int16_t(b.position.y + h + 2) },
+		};
+		button->base_data.position = candidates[0];
+		for(auto const& c : candidates) {
+			if(!overlaps(c.x, c.y)) {
+				button->base_data.position = c;
+				break;
+			}
+		}
+		button->set_button_text(state, text::produce_simple_string(state, "vanilla_template_button"));
+		add_child_to_front(std::move(button));
+	}
+}
+
 template<class T>
 message_result military_units_window<T>::get(sys::state& state, Cyto::Any& payload) noexcept {
 	if(payload.holds_type<unit_sort_data>()) {

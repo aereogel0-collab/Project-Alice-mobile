@@ -120,6 +120,7 @@ struct state {
 	element_base* flag_library_window = nullptr;
 	element_base* search_window = nullptr;
 	element_base* rename_window = nullptr; // province/state renaming (gui_rename_place.hpp)
+	element_base* army_templates_window = nullptr; // military tab -> Templates (gui_army_templates.hpp)
 	element_base* ledger_window = nullptr;
 	element_base* r_ledger_window = nullptr; // end screen ledger window
 	element_base* diplomacy_subwindow = nullptr;

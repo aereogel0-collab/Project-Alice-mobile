@@ -2320,3 +2320,27 @@ vanilla_free_trade_until;The agreement lasts until $date$.
 vanilla_budget_balance;Balance budget
 vanilla_budget_balance_tip;Sets taxes and spending the way the AI would for your country. Tariffs stay as they are. You can change any slider afterwards.
 vanilla_budget_how_it_works;Each spending slider is the share of your treasury spent every day. If they add up to more than you have, everything is paid at a lower level; no loan is taken unless you take one here.
+vanilla_time_played;Time played: $x$ h $y$ min
+vanilla_template_button;Templates
+vanilla_template_button_tip;Army templates: say how many of each unit an army should have, then train it in one tap.
+vanilla_template_title;Army templates
+vanilla_template_hint;Pick a template, set how many of each unit, then train it.
+vanilla_template_list;Templates
+vanilla_template_units;Units in this template
+vanilla_template_name;Name
+vanilla_template_new;New template
+vanilla_template_delete;Delete
+vanilla_template_fill;Fill army
+vanilla_template_train;Train army
+vanilla_template_close;Close
+vanilla_template_default_name;Template
+vanilla_template_gather;New armies gather in $x$ (tap one of your provinces on the map to change it)
+vanilla_template_train_tip;Trains every unit of this template. They are recruited from soldiers in your provinces connected by land and gather in the province shown below the list.
+vanilla_template_fill_tip;Trains only the units the selected army is missing to match this template. They join the army where it is now.
+vanilla_template_fill_select;Select one of your armies on the map first.
+vanilla_template_none_yet;No templates yet: tap New template.
+vanilla_template_pick;Tap a template on the left.
+vanilla_template_all;Training all $x$ units.
+vanilla_template_some;Training $x$ of $y$ units: not enough soldiers nearby for the rest.
+vanilla_template_no_soldiers;No units could be trained: not enough soldiers (or money for them) nearby.
+vanilla_template_nothing_missing;Nothing to train: the army already matches this template.

@@ -755,10 +755,46 @@ GLuint request_query(std::vector<GLuint>& ids, std::vector<bool>& free_ids) {
 	return ids[first_free_index];
 }
 
+// total time played: counted while a game is in progress and frames are drawn (a gap of more than a few seconds,
+// e.g. the app in the background, is not counted); saved about once a minute
+void state::track_play_time() {
+	auto const now = std::chrono::steady_clock::now();
+	if(!play_time_loaded) {
+		play_time_loaded = true;
+		auto dir = simple_fs::get_or_create_settings_directory();
+		if(auto f = simple_fs::open_file(dir, NATIVE("playtime.dat")); f) {
+			auto contents = simple_fs::view_contents(*f);
+			if(contents.file_size == sizeof(double)) {
+				double v = 0.0;
+				std::memcpy(&v, contents.data, sizeof(double));
+				if(std::isfinite(v) && v > 0.0)
+					play_time_seconds = v;
+			}
+		}
+		play_time_last = now;
+		return;
+	}
+	auto const dt = std::chrono::duration<double>(now - play_time_last).count();
+	play_time_last = now;
+	if(!current_scene.game_in_progress || !(dt > 0.0) || dt > 5.0)
+		return;
+	play_time_seconds += dt;
+	play_time_unsaved += dt;
+	if(play_time_unsaved >= 60.0)
+		save_play_time();
+}
+void state::save_play_time() {
+	play_time_unsaved = 0.0;
+	auto dir = simple_fs::get_or_create_settings_directory();
+	double const v = play_time_seconds;
+	simple_fs::write_file(dir, NATIVE("playtime.dat"), reinterpret_cast<char const*>(&v), uint32_t(sizeof(double)));
+}
+
 void state::render() { // called to render the frame may (and should) delay returning until the frame is rendered, including
 	// waiting for vsync
 	if(!current_scene.get_root)
 		return;
+	track_play_time();
 
 
 	if(ui_state.fps_counter) {
@@ -6922,7 +6958,7 @@ struct build_queue_data {
 	dcon::unit_type_id u;
 };
 
-void state::build_up_to_template_land(
+int32_t state::build_up_to_template_land(
 	macro_builder_template const& target_template,
 	dcon::province_id target_province,
 	std::vector<dcon::province_id>& available_provinces,
@@ -6994,12 +7030,11 @@ void state::build_up_to_template_land(
 					continue;
 				}
 
-				for(int32_t j = 0; j < int32_t(remaining_to_build[i]) && j < avail; j++) {
+				// every unit this pop can still give (the old loop stopped halfway: it counted down twice)
+				while(remaining_to_build[i] > 0 && avail > 0) {
 					build_queue.push_back(build_queue_data{ prov, pop.get_culture(), utid });
 					remaining_to_build[i]--;
 					avail--;
-					if(remaining_to_build[i] == 0)
-						break;
 				}
 			}
 		}
@@ -7015,6 +7050,7 @@ void state::build_up_to_template_land(
 			target_province
 		);
 	}
+	return int32_t(build_queue.size());
 }
 
 // When selecting a province, clear selected armies
