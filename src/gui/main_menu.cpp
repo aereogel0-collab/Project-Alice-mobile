@@ -1062,7 +1062,7 @@ void main_menu_base_graphics_options_t::on_update(sys::state& state) noexcept {
 bool main_menu_base_graphics_options_t::button_action(sys::state& state) noexcept {
 	main_menu_base_t& base = *((main_menu_base_t*)(parent)); 
 // BEGIN base::graphics_options::lbutton_action
-	alice_ui::display_at_front<alice_ui::make_main_menu_graphics>(state);
+	alice_ui::note_menu_window(alice_ui::display_at_front<alice_ui::make_main_menu_graphics>(state));
 	parent->set_visible(state, false);
 // END
 	return true;
@@ -1075,7 +1075,7 @@ void main_menu_base_sound_options_t::on_update(sys::state& state) noexcept {
 bool main_menu_base_sound_options_t::button_action(sys::state& state) noexcept {
 	main_menu_base_t& base = *((main_menu_base_t*)(parent)); 
 // BEGIN base::sound_options::lbutton_action
-	alice_ui::display_at_front<alice_ui::make_main_menu_sound>(state);
+	alice_ui::note_menu_window(alice_ui::display_at_front<alice_ui::make_main_menu_sound>(state));
 	parent->set_visible(state, false);
 // END
 	return true;
@@ -1088,7 +1088,7 @@ void main_menu_base_controls_options_t::on_update(sys::state& state) noexcept {
 bool main_menu_base_controls_options_t::button_action(sys::state& state) noexcept {
 	main_menu_base_t& base = *((main_menu_base_t*)(parent)); 
 // BEGIN base::controls_options::lbutton_action
-	alice_ui::display_at_front<alice_ui::make_main_menu_misc>(state);
+	alice_ui::note_menu_window(alice_ui::display_at_front<alice_ui::make_main_menu_misc>(state));
 	parent->set_visible(state, false);
 // END
 	return true;
@@ -1101,7 +1101,7 @@ void main_menu_base_message_settings_options_t::on_update(sys::state& state) noe
 bool main_menu_base_message_settings_options_t::button_action(sys::state& state) noexcept {
 	main_menu_base_t& base = *((main_menu_base_t*)(parent)); 
 // BEGIN base::message_settings_options::lbutton_action
-	alice_ui::display_at_front<alice_ui::make_main_menu_message_settings>(state);
+	alice_ui::note_menu_window(alice_ui::display_at_front<alice_ui::make_main_menu_message_settings>(state));
 	parent->set_visible(state, false);
 // END
 	return true;
@@ -2127,7 +2127,7 @@ ui::message_result main_menu_sound_t::on_rbutton_down(sys::state& state, int32_t
 }
 void main_menu_sound_t::on_hide(sys::state& state) noexcept {
 // BEGIN sound::on_hide
-	alice_ui::display_at_front<alice_ui::make_main_menu_base>(state);
+	alice_ui::note_menu_window(alice_ui::display_at_front<alice_ui::make_main_menu_base>(state));
 // END
 }
 void main_menu_sound_t::on_update(sys::state& state) noexcept {
@@ -3182,7 +3182,7 @@ ui::message_result main_menu_misc_t::on_rbutton_down(sys::state& state, int32_t 
 }
 void main_menu_misc_t::on_hide(sys::state& state) noexcept {
 // BEGIN misc::on_hide
-	alice_ui::display_at_front<alice_ui::make_main_menu_base>(state);
+	alice_ui::note_menu_window(alice_ui::display_at_front<alice_ui::make_main_menu_base>(state));
 // END
 }
 void main_menu_misc_t::on_update(sys::state& state) noexcept {
@@ -4373,7 +4373,7 @@ ui::message_result main_menu_graphics_t::on_rbutton_down(sys::state& state, int3
 }
 void main_menu_graphics_t::on_hide(sys::state& state) noexcept {
 // BEGIN graphics::on_hide
-	alice_ui::display_at_front<alice_ui::make_main_menu_base>(state);
+	alice_ui::note_menu_window(alice_ui::display_at_front<alice_ui::make_main_menu_base>(state));
 // END
 }
 void main_menu_graphics_t::on_update(sys::state& state) noexcept {
@@ -5199,7 +5199,7 @@ ui::message_result main_menu_message_settings_t::on_rbutton_down(sys::state& sta
 }
 void main_menu_message_settings_t::on_hide(sys::state& state) noexcept {
 // BEGIN message_settings::on_hide
-	alice_ui::display_at_front<alice_ui::make_main_menu_base>(state);
+	alice_ui::note_menu_window(alice_ui::display_at_front<alice_ui::make_main_menu_base>(state));
 // END
 }
 void main_menu_message_settings_t::on_update(sys::state& state) noexcept {

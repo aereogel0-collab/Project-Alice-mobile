@@ -119,9 +119,68 @@ inline void army_templates_report(sys::state& state, int32_t queued, int32_t wan
 inline void army_templates_refresh(sys::state& state);
 
 // ---------------------------------------------------------------------------------------------------------------------
+// Victoria 2 look: rows are the brown bars of the Build Army list ("build_unit_entry" -> "build_button")
+
+inline dcon::gui_def_id army_templates_top_def(sys::state& state, std::string_view name) {
+	auto it = state.ui_state.defs_by_name.find(state.lookup_key(name));
+	return it == state.ui_state.defs_by_name.end() ? dcon::gui_def_id{} : it->second.definition;
+}
+inline dcon::gui_def_id army_templates_child_def(sys::state& state, dcon::gui_def_id window, std::string_view name) {
+	if(!window)
+		return dcon::gui_def_id{};
+	auto const& w = state.ui_defs.gui[window];
+	if(w.get_element_type() != element_type::window)
+		return dcon::gui_def_id{};
+	for(uint32_t i = 0; i < w.data.window.num_children; ++i) {
+		dcon::gui_def_id c{ dcon::gui_def_id::value_base_t(w.data.window.first_child.index() + i) };
+		if(text::lowercase_str(state.to_string_view(state.ui_defs.gui[c].name)) == name)
+			return c;
+	}
+	return dcon::gui_def_id{};
+}
+inline dcon::gui_def_id army_templates_row_bar_def(sys::state& state) {
+	return army_templates_child_def(state, army_templates_top_def(state, "build_unit_entry"), "build_button");
+}
+
+class template_vanilla_row : public tinted_button_element_base {
+public:
+	template_vanilla_row() {
+		color = sys::pack_color(255, 255, 255);
+	}
+	virtual bool row_active(sys::state& state) {
+		return true;
+	}
+	void on_create(sys::state& state) noexcept override {
+		tinted_button_element_base::on_create(state);
+		set_button_text(state, "");
+	}
+	void on_reset_text(sys::state& state) noexcept override {
+		set_button_text(state, "");
+	}
+	void render(sys::state& state, int32_t x, int32_t y) noexcept override {
+		if(row_active(state))
+			tinted_button_element_base::render(state, x, y);
+	}
+	message_result test_mouse(sys::state& state, int32_t x, int32_t y, mouse_probe_type type) noexcept override {
+		if(!row_active(state))
+			return message_result::unseen;
+		return tinted_button_element_base::test_mouse(state, x, y, type);
+	}
+};
+
+// makes a row bar of the given size (from the vanilla bar when the game has it)
+template<typename T>
+inline std::unique_ptr<T> army_templates_make_bar(sys::state& state, dcon::gui_def_id bar_def, int16_t x, int16_t y, int16_t w, int16_t h) {
+	std::unique_ptr<T> ptr = bar_def ? make_element_by_type<T>(state, bar_def) : std::make_unique<T>();
+	ptr->base_data.position = xy_pair{ x, y };
+	ptr->base_data.size = xy_pair{ w, h };
+	return ptr;
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
 // left: the templates
 
-class army_template_row : public element_base {
+class army_template_row : public template_vanilla_row {
 public:
 	int32_t slot = 0;
 	custom_flags_text* label = nullptr;
@@ -129,8 +188,12 @@ public:
 		auto i = army_templates.first_template + slot;
 		return i < int32_t(state.ui_state.templates.size()) ? i : -1;
 	}
+	bool row_active(sys::state& state) override {
+		return index(state) >= 0;
+	}
 	void on_update(sys::state& state) noexcept override {
 		auto i = index(state);
+		color = (i >= 0 && i == state.ui_state.current_template) ? sys::pack_color(255, 214, 120) : sys::pack_color(255, 255, 255);
 		if(label) {
 			if(i < 0) {
 				label->set_text(state, "");
@@ -140,43 +203,28 @@ public:
 			}
 		}
 	}
-	void render(sys::state& state, int32_t x, int32_t y) noexcept override {
+	void button_action(sys::state& state) noexcept override {
 		auto i = index(state);
 		if(i < 0)
 			return;
-		bool const selected = i == state.ui_state.current_template;
-		custom_release_fill(state, float(x), float(y), float(base_data.size.x), float(base_data.size.y), selected ? 0x2A4A6Au : 0x30302Cu);
-		custom_release_frame(state, float(x), float(y), float(base_data.size.x), float(base_data.size.y), 1.0f,
-			selected ? 0.95f : 0.45f, selected ? 0.82f : 0.42f, selected ? 0.35f : 0.36f);
-	}
-	message_result test_mouse(sys::state& state, int32_t x, int32_t y, mouse_probe_type type) noexcept override {
-		if(index(state) < 0)
-			return message_result::unseen;
-		return type == mouse_probe_type::click ? message_result::consumed : message_result::unseen;
-	}
-	message_result on_lbutton_down(sys::state& state, int32_t x, int32_t y, sys::key_modifiers mods) noexcept override {
-		auto i = index(state);
-		if(i < 0)
-			return message_result::unseen;
-		custom_release_click_sound(state);
 		state.ui_state.current_template = i;
 		army_templates.status.clear();
 		army_templates_refresh(state);
-		return message_result::consumed;
 	}
 };
 
 // ---------------------------------------------------------------------------------------------------------------------
 // right: how many of each unit
 
-class army_template_unit_bg : public element_base {
+class army_template_unit_bg : public template_vanilla_row {
 public:
 	int32_t slot = 0;
-	void render(sys::state& state, int32_t x, int32_t y) noexcept override {
+	bool row_active(sys::state& state) override {
 		auto types = army_templates_unit_types(state);
-		if(army_templates.first_unit + slot >= int32_t(types.size()) || !army_templates_current(state))
-			return;
-		custom_release_fill(state, float(x), float(y), float(base_data.size.x), float(base_data.size.y), (slot % 2) ? 0x2C2C28u : 0x34342Fu);
+		return army_templates.first_unit + slot < int32_t(types.size()) && army_templates_current(state);
+	}
+	message_result test_mouse(sys::state& state, int32_t x, int32_t y, mouse_probe_type type) noexcept override {
+		return message_result::unseen; // only a background: the arrows on it take the taps
 	}
 };
 
@@ -475,11 +523,10 @@ public:
 	void on_create(sys::state& state) noexcept override {
 		window_element_base::on_create(state);
 		// template rows (left) and unit rows (right), built from the window's own text and arrow definitions
+		auto const bar_def = army_templates_row_bar_def(state);
 		for(int32_t i = 0; i < army_templates_list_rows; ++i) {
-			auto row = std::make_unique<army_template_row>();
+			auto row = army_templates_make_bar<army_template_row>(state, bar_def, 30, int16_t(146 + i * 30), 200, 28);
 			row->slot = i;
-			row->base_data.position = xy_pair{ 30, int16_t(146 + i * 30) };
-			row->base_data.size = xy_pair{ 200, 28 };
 			auto* r = row.get();
 			add_child_to_front(std::move(row));
 			if(row_text_def) {
@@ -490,10 +537,8 @@ public:
 		}
 		for(int32_t i = 0; i < army_templates_unit_rows; ++i) {
 			int16_t const y = int16_t(186 + i * 30);
-			auto bg = std::make_unique<army_template_unit_bg>();
+			auto bg = army_templates_make_bar<army_template_unit_bg>(state, bar_def, 260, y, 350, 28);
 			bg->slot = i;
-			bg->base_data.position = xy_pair{ 260, y };
-			bg->base_data.size = xy_pair{ 350, 28 };
 			add_child_to_front(std::move(bg));
 			if(row_text_def) {
 				auto name = make_element_by_type<army_template_unit_name>(state, row_text_def);
@@ -669,16 +714,18 @@ inline std::string army_templates_train(sys::state& state, int32_t index) {
 // ---------------------------------------------------------------------------------------------------------------------
 // Build Army window, templates mode: the "Units Being Built" column shows the templates; tap one to train it
 
-class template_build_row : public element_base {
+class template_build_row : public template_vanilla_row {
 public:
 	int32_t slot = 0;
 	int32_t* first = nullptr;
-	std::string* status = nullptr;
 	custom_flags_text* name = nullptr;
 	custom_flags_text* units = nullptr;
 	int32_t index(sys::state& state) const {
 		auto i = (first ? *first : 0) + slot;
 		return i < int32_t(state.ui_state.templates.size()) ? i : -1;
+	}
+	bool row_active(sys::state& state) override {
+		return index(state) >= 0;
 	}
 	void on_update(sys::state& state) noexcept override {
 		auto i = index(state);
@@ -705,36 +752,11 @@ public:
 			units->set_text(state, list.empty() ? text::produce_simple_string(state, "vanilla_template_empty") : list);
 		}
 	}
-	void render(sys::state& state, int32_t x, int32_t y) noexcept override {
-		if(index(state) < 0)
-			return;
-		custom_release_fill(state, float(x), float(y), float(base_data.size.x), float(base_data.size.y), 0x3C3222u);
-		custom_release_frame(state, float(x), float(y), float(base_data.size.x), float(base_data.size.y), 1.0f, 0.62f, 0.52f, 0.30f);
-	}
-	message_result test_mouse(sys::state& state, int32_t x, int32_t y, mouse_probe_type type) noexcept override {
-		if(index(state) < 0)
-			return message_result::unseen;
-		return (type == mouse_probe_type::click || type == mouse_probe_type::tooltip) ? message_result::consumed : message_result::unseen;
-	}
-	message_result on_lbutton_down(sys::state& state, int32_t x, int32_t y, sys::key_modifiers mods) noexcept override {
+	void button_action(sys::state& state) noexcept override; // train it (below: needs the status line)
+	void button_right_action(sys::state& state) noexcept override {
 		auto i = index(state);
-		if(i < 0)
-			return message_result::unseen;
-		custom_release_click_sound(state);
-		auto msg = army_templates_train(state, i);
-		if(status)
-			*status = msg;
-		if(parent)
-			parent->impl_on_update(state);
-		return message_result::consumed;
-	}
-	message_result on_rbutton_down(sys::state& state, int32_t x, int32_t y, sys::key_modifiers mods) noexcept override {
-		auto i = index(state);
-		if(i < 0)
-			return message_result::unseen;
-		custom_release_click_sound(state);
-		open_army_template_editor(state, i);
-		return message_result::consumed;
+		if(i >= 0)
+			open_army_template_editor(state, i);
 	}
 	tooltip_behavior has_tooltip(sys::state& state) noexcept override {
 		return index(state) >= 0 ? tooltip_behavior::variable_tooltip : tooltip_behavior::no_tooltip;
@@ -788,11 +810,14 @@ public:
 };
 
 // one line of the draft ("3 Infantry"): tap to take one away
-class template_draft_line : public element_base {
+class template_draft_line : public template_vanilla_row {
 public:
 	int32_t slot = 0;
 	int32_t slots = 1;
 	custom_flags_text* label = nullptr;
+	bool row_active(sys::state& state) override {
+		return slot < int32_t(army_template_draft_lines().size());
+	}
 	void on_update(sys::state& state) noexcept override {
 		auto lines = army_template_draft_lines();
 		if(!label)
@@ -813,35 +838,19 @@ public:
 		auto const& l = lines[size_t(slot)];
 		label->set_text(state, std::to_string(l.second) + " " + text::produce_simple_string(state, state.military_definitions.unit_base_definitions[l.first].name));
 	}
-	bool active() const {
-		return slot < int32_t(army_template_draft_lines().size());
-	}
-	void render(sys::state& state, int32_t x, int32_t y) noexcept override {
-		if(!active())
-			return;
-		custom_release_fill(state, float(x), float(y), float(base_data.size.x), float(base_data.size.y), 0x3C3222u);
-		custom_release_frame(state, float(x), float(y), float(base_data.size.x), float(base_data.size.y), 1.0f, 0.62f, 0.52f, 0.30f);
-	}
-	message_result test_mouse(sys::state& state, int32_t x, int32_t y, mouse_probe_type type) noexcept override {
-		if(!active())
-			return message_result::unseen;
-		return (type == mouse_probe_type::click || type == mouse_probe_type::tooltip) ? message_result::consumed : message_result::unseen;
-	}
-	message_result on_lbutton_down(sys::state& state, int32_t x, int32_t y, sys::key_modifiers mods) noexcept override {
+	void button_action(sys::state& state) noexcept override {
 		auto lines = army_template_draft_lines();
 		if(slot >= int32_t(lines.size()))
-			return message_result::unseen;
-		custom_release_click_sound(state);
+			return;
 		auto& v = army_template_draft[size_t(lines[size_t(slot)].first.index())];
 		if(v > 0)
 			--v;
 		army_template_build_status.clear();
 		if(parent)
 			parent->impl_on_update(state);
-		return message_result::consumed;
 	}
 	tooltip_behavior has_tooltip(sys::state& state) noexcept override {
-		return active() ? tooltip_behavior::variable_tooltip : tooltip_behavior::no_tooltip;
+		return row_active(state) ? tooltip_behavior::variable_tooltip : tooltip_behavior::no_tooltip;
 	}
 	void update_tooltip(sys::state& state, int32_t x, int32_t y, text::columnar_layout& contents) noexcept override {
 		text::add_line(state, contents, "vanilla_template_draft_tip");
@@ -912,8 +921,27 @@ public:
 	}
 };
 
-// Build Army window, templates mode: covers the "Units Being Built" column. Top: the new template (the units tapped
-// on the left); below: the saved templates (tap one to train it, hold to edit it); bottom: where units gather.
+inline void template_build_row::button_action(sys::state& state) noexcept {
+	auto i = index(state);
+	if(i < 0)
+		return;
+	army_template_build_status = army_templates_train(state, i);
+	if(parent)
+		parent->impl_on_update(state);
+}
+
+// a dark title on the light list ("New template", "Saved templates")
+class template_build_title : public simple_text_element_base {
+public:
+	std::string_view key;
+	void on_update(sys::state& state) noexcept override {
+		set_text(state, text::produce_simple_string(state, key));
+	}
+};
+
+// Build Army window, templates mode: over the "Units Being Built" column, on the window's own header bar and list
+// background. Top: the new template (the units tapped on the left); below: the saved templates (tap one to train it,
+// hold to edit it); bottom: where units gather and what happened.
 class template_build_panel : public window_element_base {
 public:
 	dcon::gui_def_id header_def{};
@@ -925,7 +953,6 @@ public:
 	int32_t first = 0;
 	int32_t rows = 1;
 	int16_t header_height = 28;
-	int16_t list_header_y = 0;
 	static constexpr int32_t draft_lines = 4;
 
 	std::unique_ptr<element_base> make_child(sys::state& state, std::string_view name, dcon::gui_def_id id) noexcept override {
@@ -945,71 +972,79 @@ public:
 	void build(sys::state& state) {
 		int16_t const w = base_data.size.x;
 		int16_t const h = base_data.size.y;
-		// "New template" bar and its lines
+		auto const bar_def = army_templates_row_bar_def(state);
+		int16_t bar_h = bar_def ? state.ui_defs.gui[bar_def].size.y : int16_t(32);
+		bar_h = int16_t(std::clamp(int32_t(bar_h), 30, 44));
+		int16_t const line_h = 26;
+
+		// on the header bar: "Templates  N"
 		if(header_def) {
 			auto ht = make_element_by_type<template_build_header>(state, header_def);
-			ht->saved_list = false;
-			ht->base_data.position = xy_pair{ 12, int16_t((header_height - 24) / 2) };
-			ht->base_data.size = xy_pair{ int16_t(w - 60), 24 };
+			ht->saved_list = true;
+			ht->base_data.position = xy_pair{ 12, int16_t(std::max(0, (header_height - 24) / 2)) };
+			ht->base_data.size = xy_pair{ int16_t(w - 24), 24 };
 			add_child_to_front(std::move(ht));
+		}
+		int16_t y = int16_t(header_height + 8);
+		// "New template" title, its X and its lines
+		if(dark_def) {
+			auto t = make_element_by_type<template_build_title>(state, dark_def);
+			t->key = "vanilla_template_new_title";
+			t->base_data.position = xy_pair{ 8, y };
+			t->base_data.size = xy_pair{ int16_t(w - 48), 20 };
+			add_child_to_front(std::move(t));
 		}
 		if(clear_def) {
 			auto x = make_element_by_type<template_draft_clear_button>(state, clear_def);
-			x->base_data.position = xy_pair{ int16_t(w - x->base_data.size.x - 6), int16_t(std::max(0, (header_height - x->base_data.size.y) / 2)) };
+			x->base_data.position = xy_pair{ int16_t(w - x->base_data.size.x - 8), int16_t(y + 10 - x->base_data.size.y / 2) };
 			add_child_to_front(std::move(x));
 		}
-		int16_t const line_h = 24;
-		int16_t y = int16_t(header_height + 4);
+		y = int16_t(y + 24);
 		if(dark_def) {
 			auto hint = make_element_by_type<template_build_footer>(state, dark_def);
 			hint->line = 2;
-			hint->base_data.position = xy_pair{ 8, int16_t(y + 30) };
+			hint->base_data.position = xy_pair{ 8, int16_t(y + 4) };
 			hint->base_data.size = xy_pair{ int16_t(w - 16), 20 };
 			add_child_to_front(std::move(hint));
 		}
 		for(int32_t i = 0; i < draft_lines; ++i) {
-			auto line = std::make_unique<template_draft_line>();
+			auto line = army_templates_make_bar<template_draft_line>(state, bar_def, 6, y, int16_t(w - 12), line_h);
 			line->slot = i;
 			line->slots = draft_lines;
-			line->base_data.position = xy_pair{ 6, y };
-			line->base_data.size = xy_pair{ int16_t(w - 12), line_h };
 			auto* l = line.get();
 			add_child_to_front(std::move(line));
 			if(row_def) {
-				auto t = custom_flags_make_text(state, row_def, 14, int16_t(y + 2), int16_t(w - 28), 20);
+				auto t = custom_flags_make_text(state, row_def, 16, int16_t(y + 3), int16_t(w - 32), 20);
 				l->label = t.get();
 				add_child_to_front(std::move(t));
 			}
 			y = int16_t(y + line_h + 2);
 		}
-		// "Templates" bar and the saved templates
-		list_header_y = int16_t(y + 4);
-		if(header_def) {
-			auto ht = make_element_by_type<template_build_header>(state, header_def);
-			ht->saved_list = true;
-			ht->base_data.position = xy_pair{ 12, int16_t(list_header_y + (header_height - 24) / 2) };
-			ht->base_data.size = xy_pair{ int16_t(w - 24), 24 };
-			add_child_to_front(std::move(ht));
+		// "Saved templates" title and the templates
+		y = int16_t(y + 8);
+		if(dark_def) {
+			auto t = make_element_by_type<template_build_title>(state, dark_def);
+			t->key = "vanilla_template_saved_title";
+			t->base_data.position = xy_pair{ 8, y };
+			t->base_data.size = xy_pair{ int16_t(w - 16), 20 };
+			add_child_to_front(std::move(t));
 		}
 		int16_t const footer = 76;
-		int16_t const row_h = 46;
-		int16_t const top = int16_t(list_header_y + header_height + 6);
-		rows = std::max(1, (h - top - footer) / (row_h + 4));
+		int16_t const top = int16_t(y + 24);
+		rows = std::max(1, (h - top - footer) / (bar_h + 3));
 		for(int32_t i = 0; i < rows; ++i) {
-			int16_t const ry = int16_t(top + i * (row_h + 4));
-			auto row = std::make_unique<template_build_row>();
+			int16_t const ry = int16_t(top + i * (bar_h + 3));
+			auto row = army_templates_make_bar<template_build_row>(state, bar_def, 6, ry, int16_t(w - 12), bar_h);
 			row->slot = i;
 			row->first = &first;
-			row->status = &army_template_build_status;
-			row->base_data.position = xy_pair{ 6, ry };
-			row->base_data.size = xy_pair{ int16_t(w - 12), row_h };
 			auto* r = row.get();
 			add_child_to_front(std::move(row));
 			if(row_def) {
-				auto n = custom_flags_make_text(state, row_def, 14, int16_t(ry + 3), int16_t(w - 28), 20);
+				int16_t const half = int16_t(bar_h / 2);
+				auto n = custom_flags_make_text(state, row_def, 16, int16_t(ry + std::max(0, half - 19)), int16_t(w - 32), 20);
 				r->name = n.get();
 				add_child_to_front(std::move(n));
-				auto u = custom_flags_make_text(state, row_def, 14, int16_t(ry + 23), int16_t(w - 28), 20);
+				auto u = custom_flags_make_text(state, row_def, 16, int16_t(ry + half - 1), int16_t(w - 32), 20);
 				r->units = u.get();
 				add_child_to_front(std::move(u));
 			}
@@ -1042,15 +1077,10 @@ public:
 		}
 	}
 	void render(sys::state& state, int32_t x, int32_t y) noexcept override {
-		// list background and header bars, close to the Build Army window's own colours
-		custom_release_fill(state, float(x), float(y), float(base_data.size.x), float(base_data.size.y), 0xD8D3CAu);
-		custom_release_fill(state, float(x), float(y), float(base_data.size.x), float(header_height), 0x4E1C2Cu);
-		custom_release_fill(state, float(x), float(y + list_header_y), float(base_data.size.x), float(header_height), 0x4E1C2Cu);
-		custom_release_frame(state, float(x), float(y), float(base_data.size.x), float(base_data.size.y), 1.0f, 0.55f, 0.47f, 0.32f);
-		window_element_base::render(state, x, y);
+		window_element_base::render(state, x, y); // nothing of its own: the window's header bar and list show through
 	}
 	message_result test_mouse(sys::state& state, int32_t x, int32_t y, mouse_probe_type type) noexcept override {
-		return message_result::consumed; // covers the queue below it
+		return message_result::unseen;
 	}
 };
 

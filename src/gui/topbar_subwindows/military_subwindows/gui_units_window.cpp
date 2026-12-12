@@ -957,9 +957,16 @@ void military_units_window<T>::on_create(sys::state& state) noexcept {
 	if constexpr(std::is_same_v<T, dcon::army_id>) {
 		if(!build_new_button || !build_new_def)
 			return;
+		// "Build new army" and "Templates" share the space of the old button, side by side
 		auto button = make_element_by_type<build_from_template_button>(state, build_new_def);
 		auto const b = build_new_button->base_data;
-		button->base_data.position = xy_pair{ int16_t(b.position.x + b.size.x + 4), b.position.y }; // right of "Build new army"
+		int16_t const gap = 4;
+		int16_t const left_w = int16_t((b.size.x - gap) * 11 / 20);
+		int16_t const right_w = int16_t(b.size.x - gap - left_w);
+		build_new_button->base_data.size.x = left_w;
+		build_new_button->on_reset_text(state);
+		button->base_data.position = xy_pair{ int16_t(b.position.x + left_w + gap), b.position.y };
+		button->base_data.size.x = right_w;
 		button->set_button_text(state, text::produce_simple_string(state, "vanilla_template_button"));
 		add_child_to_front(std::move(button));
 	}

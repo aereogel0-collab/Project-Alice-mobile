@@ -2351,7 +2351,7 @@ vanilla_template_none_yet_build;No templates yet: add units above and tap Save t
 vanilla_template_tap_hint;Tap a template to train it, hold to edit it.
 vanilla_template_create;Create template
 vanilla_template_create_tip;Make a new template: its name and how many of each unit.
-vanilla_template_new_title;New template
+vanilla_template_new_title;New template: tap units on the left
 vanilla_template_more_units;and $x$ more
 vanilla_template_draft_tip;Tap to take one of these units out of the new template.
 vanilla_template_clear_tip;Empty the new template.
@@ -2359,3 +2359,4 @@ vanilla_template_draft_hint;Tap units on the left to add them here.
 vanilla_template_save;Save template
 vanilla_template_save_tip;Keeps the units of the new template as a template: tap it in the list to train them all.
 vanilla_template_saved;Saved as $x$: tap it to train it, hold it to rename it.
+vanilla_template_saved_title;Saved templates (tap to train, hold to edit)

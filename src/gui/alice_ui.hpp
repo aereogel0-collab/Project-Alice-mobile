@@ -990,6 +990,24 @@ ui::element_base* display_at_front(sys::state& state, display_closure_command fn
 	return nullptr;
 }
 
+// the main menu and its option pages that have been shown (the menu button closes them when one is open)
+inline std::vector<ui::element_base*> main_menu_windows;
+inline ui::element_base* note_menu_window(ui::element_base* e) {
+	if(e && std::find(main_menu_windows.begin(), main_menu_windows.end(), e) == main_menu_windows.end())
+		main_menu_windows.push_back(e);
+	return e;
+}
+inline bool close_menu_windows(sys::state& state) {
+	bool closed = false;
+	for(auto* e : main_menu_windows) {
+		if(e && e->is_visible()) {
+			e->set_visible(state, false);
+			closed = true;
+		}
+	}
+	return closed;
+}
+
 namespace budget_categories {
 inline constexpr int32_t diplomatic_income = 0;
 inline constexpr int32_t poor_tax = 1;

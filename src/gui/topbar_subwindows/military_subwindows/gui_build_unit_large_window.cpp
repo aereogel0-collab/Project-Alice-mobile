@@ -743,6 +743,10 @@ public:
 
 	void on_update(sys::state& state) noexcept override {
 		row_contents.clear();
+		if(in_template_build_mode(state, this)) { // the templates panel is shown over it
+			update(state);
+			return;
+		}
 		if(is_navy == false) {
 			state.world.nation_for_each_province_land_construction_as_nation(state.local_player_nation, [&](dcon::province_land_construction_id c) { row_contents.push_back(ui::queue_unit_entry_info{ c, dcon::province_naval_construction_id{0}, false }); });
 		} else {
@@ -772,6 +776,22 @@ void build_unit_large_window::on_create(sys::state& state) noexcept {
 	window_element_base::on_create(state);
 	set_visible(state, false);
 
+	// templates mode: the texts and the X on the "Units Being Built" header give way to the templates panel
+	if(units_queue) {
+		auto const& q = units_queue->base_data;
+		for(auto& c : children) {
+			auto const& d = c->base_data;
+			bool const in_column = d.position.x >= q.position.x - 8 && d.position.x < q.position.x + q.size.x;
+			bool const on_header = d.position.y < q.position.y && d.position.y >= q.position.y - 60;
+			if(in_column && on_header && (d.get_element_type() == element_type::text || c.get() == cancel_all))
+				queue_header_items.push_back(c.get());
+		}
+		for(auto* e : navy_elements) { // the navy's count sits there too
+			if(std::find(queue_header_items.begin(), queue_header_items.end(), e) == queue_header_items.end()
+				&& e->base_data.position.y < q.position.y && e->base_data.position.x >= q.position.x - 8)
+				queue_header_items.push_back(e);
+		}
+	}
 	// templates mode: a panel over the "Units Being Built" column (its header and its list)
 	auto it = state.ui_state.defs_by_name.find(state.lookup_key("alice_template_build_panel"));
 	if(it != state.ui_state.defs_by_name.end() && units_queue) {
@@ -831,6 +851,26 @@ void build_unit_large_window::set_template_mode(sys::state& state, bool on) {
 		templates_panel->set_visible(state, on);
 	if(create_template_button)
 		create_template_button->set_visible(state, on);
+	if(on) {
+		for(auto* e : queue_header_items)
+			e->set_visible(state, false);
+	} else {
+		// back to normal: the army's or the navy's count, as the window shows them
+		for(auto* e : queue_header_items) {
+			bool const navy_item = std::find(navy_elements.begin(), navy_elements.end(), e) != navy_elements.end();
+			bool const army_item = std::find(army_elements.begin(), army_elements.end(), e) != army_elements.end();
+			if(!navy_item && !army_item)
+				e->set_visible(state, true);
+		}
+	}
+}
+
+void build_unit_large_window::on_update(sys::state& state) noexcept {
+	if(template_mode) { // showing the army's elements again also shows its count: keep the header clear
+		for(auto* e : queue_header_items)
+			if(e->is_visible())
+				e->set_visible(state, false);
+	}
 }
 
 std::unique_ptr<element_base> build_unit_large_window::make_child(sys::state& state, std::string_view name, dcon::gui_def_id id) noexcept {

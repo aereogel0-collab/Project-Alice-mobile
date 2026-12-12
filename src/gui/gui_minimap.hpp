@@ -866,7 +866,9 @@ public:
 class minimap_menu_button : public button_element_base {
 public:
 	void button_action(sys::state& state) noexcept override {
-		alice_ui::display_at_front<alice_ui::make_main_menu_base>(state);
+		if(alice_ui::close_menu_windows(state)) // the menu (or one of its pages) is open: this closes it
+			return;
+		alice_ui::note_menu_window(alice_ui::display_at_front<alice_ui::make_main_menu_base>(state));
 	}
 	tooltip_behavior has_tooltip(sys::state& state) noexcept override {
 		return tooltip_behavior::tooltip;

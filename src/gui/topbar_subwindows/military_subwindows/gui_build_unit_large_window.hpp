@@ -38,7 +38,9 @@ public:
 	dcon::gui_def_id close_def{};
 	element_base* templates_panel = nullptr;
 	element_base* create_template_button = nullptr;
+	std::vector<element_base*> queue_header_items; // "Units Being Built", its count and X: hidden in templates mode
 	void set_template_mode(sys::state& state, bool on);
+	void on_update(sys::state& state) noexcept override;
 };
 
 class units_province_build_listbox;
