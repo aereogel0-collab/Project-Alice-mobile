@@ -151,7 +151,14 @@ protected:
 	text::layout internal_layout;
 	std::string cached_text;
 	uint32_t cached_font_generation = 0; // re-layout after a font change even if the text is the same
+	uint16_t laid_out_font = 0;          // the font the text was laid out in (smaller when it had to shrink to fit)
 	bool black_text = true;
+
+	uint16_t text_font() const {
+		return laid_out_font ? laid_out_font : base_data.data.button.font_handle;
+	}
+	// top of the line for text centred in this button's height
+	float centred_text_top(sys::state& state) const;
 
 public:
 	button_element_base() {

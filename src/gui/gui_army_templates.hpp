@@ -17,6 +17,7 @@ namespace ui {
 
 struct army_templates_state {
 	bool loaded = false;
+	bool editing_draft = false; // the editor shows the new template (not a saved one)
 	int32_t first_unit = 0; // editor: first unit row
 };
 inline army_templates_state army_templates;
@@ -50,12 +51,7 @@ inline void army_templates_save(sys::state& state) {
 		uint32_t(state.ui_state.templates.size() * sizeof(sys::macro_builder_template)));
 }
 
-inline sys::macro_builder_template* army_templates_current(sys::state& state) {
-	auto i = state.ui_state.current_template;
-	if(i < 0 || i >= int32_t(state.ui_state.templates.size()))
-		return nullptr;
-	return &state.ui_state.templates[size_t(i)];
-}
+inline sys::macro_builder_template* army_templates_current(sys::state& state);
 
 inline int32_t army_templates_total(sys::macro_builder_template const& t) {
 	int32_t total = 0;
@@ -138,28 +134,42 @@ inline std::string army_templates_train(sys::state& state, int32_t index) {
 // ---------------------------------------------------------------------------------------------------------------------
 // the template being made: units tapped in the Build Army list while in templates mode
 
-inline std::array<uint8_t, sys::macro_builder_template::max_types> army_template_draft{};
+// the new template's name (empty: "Template N" when saved) and units; the editor shows it as the template number
+// army_template_draft_index
+inline sys::macro_builder_template army_template_draft{};
+inline constexpr int32_t army_template_draft_index = -100;
+inline constexpr size_t army_template_max_types = sys::macro_builder_template::max_types;
 inline std::vector<uint16_t> army_template_draft_order; // in the order they were tapped (tap the row: last one out)
 inline std::string army_template_build_status;
 
+inline sys::macro_builder_template* army_templates_current(sys::state& state) {
+	if(army_templates.editing_draft)
+		return &army_template_draft;
+	auto i = state.ui_state.current_template;
+	if(i < 0 || i >= int32_t(state.ui_state.templates.size()))
+		return nullptr;
+	return &state.ui_state.templates[size_t(i)];
+}
+
 inline int32_t army_template_draft_total() {
 	int32_t total = 0;
-	for(auto a : army_template_draft)
+	for(auto a : army_template_draft.amounts)
 		total += a;
 	return total;
 }
 
 inline void army_template_draft_clear() {
-	army_template_draft.fill(0);
+	std::memset(army_template_draft.amounts, 0, sizeof(army_template_draft.amounts));
+	std::memset(army_template_draft.name, 0, sizeof(army_template_draft.name));
 	army_template_draft_order.clear();
 }
 
 inline void army_template_draft_add(sys::state& state, dcon::unit_type_id utid) {
-	if(!utid || utid.index() >= int32_t(army_template_draft.size()))
+	if(!utid || utid.index() >= int32_t(army_template_max_types))
 		return;
 	if(!state.military_definitions.unit_base_definitions[utid].is_land)
 		return;
-	auto& v = army_template_draft[size_t(utid.index())];
+	auto& v = army_template_draft.amounts[size_t(utid.index())];
 	if(v < 99) {
 		++v;
 		army_template_draft_order.push_back(uint16_t(utid.index()));
@@ -171,8 +181,15 @@ inline void army_template_draft_remove_last() {
 	while(!army_template_draft_order.empty()) {
 		auto i = army_template_draft_order.back();
 		army_template_draft_order.pop_back();
-		if(i < army_template_draft.size() && army_template_draft[i] > 0) {
-			--army_template_draft[i];
+		if(i < army_template_max_types && army_template_draft.amounts[i] > 0) {
+			--army_template_draft.amounts[i];
+			return;
+		}
+	}
+	// units added in the editor are not in the tap order: the last kind of unit then
+	for(size_t i = army_template_max_types; i-- > 0;) {
+		if(army_template_draft.amounts[i] > 0) {
+			--army_template_draft.amounts[i];
 			return;
 		}
 	}
@@ -307,7 +324,8 @@ public:
 			return;
 		auto& v = t->amounts[id.index()];
 		v = uint8_t(std::clamp(int32_t(v) + delta, 0, 99));
-		army_templates_save(state);
+		if(!army_templates.editing_draft)
+			army_templates_save(state);
 		army_templates_refresh(state);
 	}
 };
@@ -325,7 +343,8 @@ public:
 			--n;
 		std::memset(t->name, 0, sizeof(t->name));
 		std::memcpy(t->name, utf8.data(), n);
-		army_templates_save(state);
+		if(!army_templates.editing_draft)
+			army_templates_save(state);
 		if(state.ui_state.build_unit_window && state.ui_state.build_unit_window->is_visible())
 			state.ui_state.build_unit_window->impl_on_update(state);
 	}
@@ -346,7 +365,7 @@ public:
 class army_templates_title : public simple_text_element_base {
 public:
 	void on_update(sys::state& state) noexcept override {
-		set_text(state, text::produce_simple_string(state, "vanilla_template_edit_title"));
+		set_text(state, text::produce_simple_string(state, army_templates.editing_draft ? "vanilla_template_new_title_edit" : "vanilla_template_edit_title"));
 	}
 };
 
@@ -386,11 +405,15 @@ public:
 	}
 	void button_action(sys::state& state) noexcept override {
 		auto i = state.ui_state.current_template;
-		if(i < 0 || i >= int32_t(state.ui_state.templates.size()))
-			return;
-		state.ui_state.templates.erase(state.ui_state.templates.begin() + i);
+		if(army_templates.editing_draft) { // the new template: emptied
+			army_template_draft_clear();
+		} else {
+			if(i < 0 || i >= int32_t(state.ui_state.templates.size()))
+				return;
+			state.ui_state.templates.erase(state.ui_state.templates.begin() + i);
+			army_templates_save(state);
+		}
 		state.ui_state.current_template = -1;
-		army_templates_save(state);
 		if(parent)
 			parent->set_visible(state, false);
 		army_templates_refresh(state);
@@ -507,9 +530,10 @@ inline void army_templates_refresh(sys::state& state) {
 
 inline void open_army_template_editor(sys::state& state, int32_t index) {
 	army_templates_load(state);
-	if(index < 0 || index >= int32_t(state.ui_state.templates.size()))
+	if(index != army_template_draft_index && (index < 0 || index >= int32_t(state.ui_state.templates.size())))
 		return;
-	state.ui_state.current_template = index;
+	army_templates.editing_draft = index == army_template_draft_index;
+	state.ui_state.current_template = army_templates.editing_draft ? -1 : index;
 	army_templates.first_unit = 0;
 	if(!state.ui_state.army_templates_window) {
 		auto def = army_templates_top_def(state, "alice_army_template_edit_window");
@@ -519,10 +543,13 @@ inline void open_army_template_editor(sys::state& state, int32_t index) {
 		state.ui_state.army_templates_window = window.get();
 		state.ui_state.root->add_child_to_front(std::move(window));
 	}
-	static_cast<army_template_edit_window*>(state.ui_state.army_templates_window)->show_current_name(state);
-	state.ui_state.army_templates_window->set_visible(state, true);
-	state.ui_state.root->move_child_to_front(state.ui_state.army_templates_window);
-	state.ui_state.army_templates_window->impl_on_update(state);
+	auto* editor = static_cast<army_template_edit_window*>(state.ui_state.army_templates_window);
+	editor->show_current_name(state);
+	editor->set_visible(state, true);
+	state.ui_state.root->move_child_to_front(editor);
+	editor->impl_on_update(state);
+	if(editor->name_edit) // ready to type the name
+		state.ui_state.set_focus_target(state, editor->name_edit);
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -551,7 +578,9 @@ public:
 			text::substitution_map m;
 			text::add_to_substitution_map(m, text::variable_type::x, int64_t(army_template_draft_total()));
 			a = text::resolve_string_substitution(state, "vanilla_template_new_row", m);
-			b = army_templates_units_text(state, army_template_draft.data());
+			if(army_template_draft.name[0])
+				a = std::string(army_template_draft.name, strnlen(army_template_draft.name, sizeof(army_template_draft.name))) + "  (" + std::to_string(army_template_draft_total()) + ")";
+			b = army_templates_units_text(state, army_template_draft.amounts);
 		} else if(w >= 0) {
 			auto const& t = state.ui_state.templates[size_t(w)];
 			a = army_templates_name(t);
@@ -722,11 +751,8 @@ inline void template_build_row::button_action(sys::state& state) noexcept {
 }
 inline void template_build_row::button_right_action(sys::state& state) noexcept {
 	auto w = what(state);
-	if(w == -1) { // the new template: empty it
-		army_template_draft_clear();
-		army_template_build_status.clear();
-		if(panel)
-			panel->impl_on_update(state);
+	if(w == -1) { // the new template: its name and units (Delete there empties it)
+		open_army_template_editor(state, army_template_draft_index);
 	} else if(w >= 0) {
 		open_army_template_editor(state, w);
 	}
@@ -763,10 +789,10 @@ public:
 		sys::macro_builder_template t{};
 		std::memset(&t, 0, sizeof(t));
 		t.source = state.local_player_nation;
-		auto name = text::produce_simple_string(state, "vanilla_template_default_name") + " " + std::to_string(state.ui_state.templates.size() + 1);
+		auto name = army_template_draft.name[0] ? std::string(army_template_draft.name, strnlen(army_template_draft.name, sizeof(army_template_draft.name)))
+			: text::produce_simple_string(state, "vanilla_template_default_name") + " " + std::to_string(state.ui_state.templates.size() + 1);
 		std::memcpy(t.name, name.data(), std::min(name.size(), sizeof(t.name) - 1));
-		for(size_t i = 0; i < army_template_draft.size() && i < sys::macro_builder_template::max_types; ++i)
-			t.amounts[i] = army_template_draft[i];
+		std::memcpy(t.amounts, army_template_draft.amounts, sizeof(t.amounts));
 		state.ui_state.templates.push_back(t);
 		army_templates_save(state);
 		army_template_draft_clear();

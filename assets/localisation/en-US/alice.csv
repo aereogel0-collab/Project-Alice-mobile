@@ -2345,7 +2345,7 @@ vanilla_template_some;Training $x$ of $y$ units: not enough soldiers nearby for 
 vanilla_template_no_soldiers;No units could be trained: not enough soldiers (or money for them) nearby.
 vanilla_template_nothing_missing;Nothing to train: the army already matches this template.
 vanilla_template_empty;(no units yet: hold to edit)
-vanilla_template_row_tip;Tap: train every unit of this template. Hold: edit it (name, units, delete).
+vanilla_template_row_tip;Tap: train every unit of this template. Hold: rename it, change its units or delete it.
 vanilla_template_gather_short;New units gather in $x$
 vanilla_template_none_yet_build;No templates yet: add units above and tap Save template.
 vanilla_template_tap_hint;Tap a template to train it, hold to edit it.
@@ -2353,7 +2353,7 @@ vanilla_template_create;Create template
 vanilla_template_create_tip;Make a new template: its name and how many of each unit.
 vanilla_template_new_title;New template: tap units on the left
 vanilla_template_more_units;and $x$ more
-vanilla_template_draft_tip;New template: tap units on the left to add them. Tap here to take out the last one, hold to empty it. Save it with Save template.
+vanilla_template_draft_tip;New template: tap units on the left to add them. Tap here to take out the last one; hold to name it or change its units. Save it with Save template.
 vanilla_template_clear_tip;Empty the new template.
 vanilla_template_draft_hint;Tap units on the left to add them here.
 vanilla_template_save;Save template
@@ -2364,3 +2364,4 @@ vanilla_time_played_both;Played: $x$ this session, $y$ in total
 vanilla_template_edit_title;Edit template
 vanilla_template_new_row;New template ($x$ units)
 vanilla_template_start_hint;Tap units on the left to start a template
+vanilla_template_new_title_edit;New template

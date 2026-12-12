@@ -207,6 +207,7 @@ private:
 	float internal_ascender = 0.0f;
 	float internal_descender = 0.0f;
 	float internal_top_adj = 0.0f;
+	float internal_visual_shift = 0.0f; // moves a line so its capital letters sit in the middle (fonts differ a lot)
 
 	uint32_t internal_tx_line_height = 0;
 	uint32_t internal_tx_line_xpos = 1024;
@@ -231,6 +232,7 @@ public:
 	float ascender(sys::state& state) const;
 	float descender(sys::state& state) const;
 	float top_adjustment(sys::state& state) const;
+	float visual_shift(sys::state& state) const;
 	float text_extent(sys::state& state, stored_glyphs const& txt, uint32_t starting_offset, uint32_t count);
 	float stateless_text_extent(float ui_scale, char const* codepoints, uint32_t count);
 
@@ -246,6 +248,7 @@ public:
 		internal_ascender = o.internal_ascender;
 		internal_descender = o.internal_descender;
 		internal_top_adj = o.internal_top_adj;
+		internal_visual_shift = o.internal_visual_shift;
 		internal_tx_line_height = o.internal_tx_line_height;
 		internal_tx_line_xpos = o.internal_tx_line_xpos;
 		internal_tx_line_ypos = o.internal_tx_line_ypos;
@@ -263,6 +266,7 @@ public:
 		internal_ascender = o.internal_ascender;
 		internal_descender = o.internal_descender;
 		internal_top_adj = o.internal_top_adj;
+		internal_visual_shift = o.internal_visual_shift;
 		internal_tx_line_height = o.internal_tx_line_height;
 		internal_tx_line_xpos = o.internal_tx_line_xpos;
 		internal_tx_line_ypos = o.internal_tx_line_ypos;
@@ -332,6 +336,8 @@ public:
 	font& get_font(sys::state& state, font_selection s = font_selection::body_font);
 	void load_font(font& fnt, char const* file_data, uint32_t file_size);
 	float line_height(sys::state& state, uint16_t font_id);
+	// how far to move a centred line of this font so its capitals look centred (0 for the classic fonts)
+	float visual_shift(sys::state& state, uint16_t font_id);
 	float text_extent(sys::state& state, stored_glyphs const& txt, uint32_t starting_offset, uint32_t count, uint16_t font_id);
 };
 

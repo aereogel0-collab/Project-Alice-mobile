@@ -1327,7 +1327,7 @@ vanilla_template_some;Reclutando $x$ de $y$ unidades: no hay soldados suficiente
 vanilla_template_no_soldiers;No se pudo reclutar nada: faltan soldados (o dinero) cerca.
 vanilla_template_nothing_missing;Nada que reclutar: el ejército ya coincide con la plantilla.
 vanilla_template_empty;(sin unidades: mantén pulsado para editar)
-vanilla_template_row_tip;Toca: recluta todas las unidades de la plantilla. Mantén pulsado: edítala (nombre, unidades, borrar).
+vanilla_template_row_tip;Toca: recluta todas las unidades de la plantilla. Mantén pulsado: cámbiale el nombre, las unidades o bórrala.
 vanilla_template_gather_short;Las nuevas unidades se reúnen en $x$
 vanilla_template_none_yet_build;Aún no hay plantillas: añade unidades arriba y toca Guardar plantilla.
 vanilla_template_tap_hint;Toca una plantilla para reclutarla, mantén pulsado para editarla.
@@ -1335,7 +1335,7 @@ vanilla_template_create;Crear plantilla
 vanilla_template_create_tip;Crea una plantilla nueva: su nombre y cuántas unidades de cada tipo.
 vanilla_template_new_title;Nueva plantilla: toca unidades a la izquierda
 vanilla_template_more_units;y $x$ más
-vanilla_template_draft_tip;Nueva plantilla: toca unidades a la izquierda para añadirlas. Toca aquí para quitar la última, mantén pulsado para vaciarla. Guárdala con Guardar plantilla.
+vanilla_template_draft_tip;Nueva plantilla: toca unidades a la izquierda para añadirlas. Toca aquí para quitar la última; mantén pulsado para ponerle nombre o cambiar sus unidades. Guárdala con Guardar plantilla.
 vanilla_template_clear_tip;Vacía la nueva plantilla.
 vanilla_template_draft_hint;Toca unidades a la izquierda para añadirlas aquí.
 vanilla_template_save;Guardar plantilla
@@ -1346,3 +1346,4 @@ vanilla_time_played_both;Jugado: $x$ en esta sesión, $y$ en total
 vanilla_template_edit_title;Editar plantilla
 vanilla_template_new_row;Nueva plantilla ($x$ unidades)
 vanilla_template_start_hint;Toca unidades a la izquierda para empezar una plantilla
+vanilla_template_new_title_edit;Nueva plantilla

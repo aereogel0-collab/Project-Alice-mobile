@@ -163,6 +163,12 @@ float font_manager::line_height(sys::state& state, uint16_t font_id) {
 	return float(get_font(state, text::font_index_from_font_id(state, font_id)).retrieve_instance(state, text::size_from_font_id(font_id)).line_height(state));
 }
 
+float font_manager::visual_shift(sys::state& state, uint16_t font_id) {
+	if(state.user_settings.use_classic_fonts)
+		return 0.0f;
+	return get_font(state, text::font_index_from_font_id(state, font_id)).retrieve_instance(state, text::size_from_font_id(font_id)).visual_shift(state);
+}
+
 font_manager::font_manager() {
 	FT_Init_FreeType(&ft_library);
 	// fonts loaded later (another language, Options -> Graphics -> Font) must not move the loaded ones: a moved font
@@ -530,6 +536,17 @@ void font_at_size::create(FT_Library lib, FT_Byte* file_data, size_t file_size, 
 	internal_ascender = float(font_face->size->metrics.ascender) / text::fixed_to_fp;
 	internal_descender = -float(font_face->size->metrics.descender) / text::fixed_to_fp;
 	internal_top_adj = (internal_line_height - (internal_ascender + internal_descender)) / 2.0f;
+
+	// Lines are centred on the font's ascender + descender box, but fonts put very different room above their
+	// capitals (accents) and below (descenders), so the same text sits high in one font and low in another. The
+	// height of "H" gives where capitals really end; the shift puts the middle of the capitals in the middle.
+	float cap_height = 0.0f;
+	if(FT_Load_Char(font_face, 'H', FT_LOAD_NO_BITMAP | FT_LOAD_NO_HINTING) == 0)
+		cap_height = float(font_face->glyph->metrics.horiBearingY) / 64.0f;
+	if(cap_height <= 0.0f || cap_height > internal_ascender * 1.5f)
+		cap_height = internal_ascender * 0.72f;
+	internal_visual_shift = (internal_descender + cap_height - internal_ascender) / 2.0f;
+	internal_visual_shift = std::clamp(internal_visual_shift, -internal_line_height * 0.25f, internal_line_height * 0.25f);
 }
 
 void font_manager::load_font(font& fnt, char const* file_data, uint32_t fz) {
@@ -538,6 +555,9 @@ void font_manager::load_font(font& fnt, char const* file_data, uint32_t fz) {
 	memcpy(fnt.file_data.get(), file_data, fz);
 }
 
+float font_at_size::visual_shift(sys::state& state) const {
+	return internal_visual_shift / state.user_settings.ui_scale;
+}
 float font_at_size::line_height(sys::state& state) const {
 	return internal_line_height / state.user_settings.ui_scale;
 }

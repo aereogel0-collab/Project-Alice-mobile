@@ -453,10 +453,10 @@ void button_element_base::render(sys::state& state, int32_t x, int32_t y) noexce
 	if(internal_layout.contents.empty())
 		return;
 
-	auto linesz = state.font_collection.line_height(state, base_data.data.button.font_handle);
+	auto linesz = state.font_collection.line_height(state, text_font());
 	if(linesz == 0.f)
 		return;
-	auto ycentered = (base_data.size.y - linesz) / 2;
+	auto ycentered = centred_text_top(state);
 	auto cmod = get_color_modification(this == state.ui_state.under_mouse, disabled, interactable);
 
 	for(auto& t : internal_layout.contents) {
@@ -465,7 +465,7 @@ void button_element_base::render(sys::state& state, int32_t x, int32_t y) noexce
 			t,
 			float(x) + t.x,
 			float(y + int32_t(ycentered)),
-			base_data.data.button.font_handle,
+			text_font(),
 			text_color,
 			cmod
 		);
@@ -515,10 +515,10 @@ void tinted_button_element_base::render(sys::state& state, int32_t x, int32_t y)
 	if(internal_layout.contents.empty())
 		return;
 
-	auto linesz = state.font_collection.line_height(state, base_data.data.button.font_handle);
+	auto linesz = state.font_collection.line_height(state, text_font());
 	if(linesz == 0.f)
 		return;
-	auto ycentered = (base_data.size.y - linesz) / 2;
+	auto ycentered = centred_text_top(state);
 	auto cmod = get_color_modification(this == state.ui_state.under_mouse, disabled, interactable);
 
 	for(auto& t : internal_layout.contents) {
@@ -527,7 +527,7 @@ void tinted_button_element_base::render(sys::state& state, int32_t x, int32_t y)
 			t,
 			float(x) + t.x,
 			float(y + int32_t(ycentered)),
-			base_data.data.button.font_handle,
+			text_font(),
 			black_text ? ogl::color3f{ 0.0f, 0.0f, 0.0f } : ogl::color3f{ 1.0f, 1.0f, 1.0f },
 			cmod
 		);
@@ -612,9 +612,9 @@ ogl::color3f get_text_color(sys::state& state, text::text_color text_color) {
 
 // a button's text on one line; when it is wider than the button, a smaller size of the same font (down to about
 // half) so it fits instead of spilling over the edges
-static void layout_button_text(sys::state& state, text::layout& lay, ui::element_data const& base_data, std::string const& txt, bool black_text) {
+static void layout_button_text(sys::state& state, text::layout& lay, ui::element_data const& base_data, std::string const& txt, bool black_text, uint16_t& font) {
 	auto const rtl = state.world.locale_get_native_rtl(state.font_collection.get_current_locale()) ? text::layout_base::rtl_status::rtl : text::layout_base::rtl_status::ltr;
-	uint16_t font = base_data.data.button.font_handle;
+	font = base_data.data.button.font_handle;
 	int32_t const original_size = int32_t(font & 0x3F);
 	for(int32_t attempt = 0; attempt < 3; ++attempt) {
 		lay.contents.clear();
@@ -648,8 +648,14 @@ void button_element_base::set_button_text(sys::state& state, std::string const& 
 	if(new_text != cached_text || cached_font_generation != state.font_generation) {
 		cached_font_generation = state.font_generation;
 		cached_text = new_text;
-		layout_button_text(state, internal_layout, base_data, cached_text, black_text);
+		layout_button_text(state, internal_layout, base_data, cached_text, black_text, laid_out_font);
 	}
+}
+
+float button_element_base::centred_text_top(sys::state& state) const {
+	auto const font = text_font();
+	auto const linesz = state.font_collection.line_height(state, font);
+	return (float(base_data.size.y) - linesz) / 2.0f + state.font_collection.visual_shift(state, font);
 }
 
 void button_element_base::format_text(sys::state& state) {
@@ -662,7 +668,7 @@ void button_element_base::on_reset_text(sys::state& state) noexcept {
 		if(base_text_handle) {
 			cached_text = text::produce_simple_string(state, base_data.data.button.txt);
 			cached_font_generation = state.font_generation;
-			layout_button_text(state, internal_layout, base_data, cached_text, black_text);
+			layout_button_text(state, internal_layout, base_data, cached_text, black_text, laid_out_font);
 		}
 	}
 }
@@ -2675,7 +2681,7 @@ void simple_text_element_base::render(sys::state& state, int32_t x, int32_t y) n
 		auto linesz = state.font_collection.line_height(state, base_data.data.button.font_handle);
 		if(linesz == 0.f)
 			return;
-		auto ycentered = (base_data.size.y - linesz) / 2;
+		auto ycentered = (base_data.size.y - linesz) / 2 + state.font_collection.visual_shift(state, base_data.data.button.font_handle);
 
 		for(auto& t : internal_layout.contents) {
 			render_text_chunk(
@@ -2767,7 +2773,7 @@ void u16_text_element_base::render(sys::state& state, int32_t x, int32_t y) noex
 		auto linesz = state.font_collection.line_height(state, base_data.data.button.font_handle);
 		if(linesz == 0.f)
 			return;
-		auto ycentered = (base_data.size.y - linesz) / 2;
+		auto ycentered = (base_data.size.y - linesz) / 2 + state.font_collection.visual_shift(state, base_data.data.button.font_handle);
 
 		for(auto& t : internal_layout.contents) {
 			render_text_chunk(
@@ -2842,7 +2848,7 @@ void color_text_element::render(sys::state& state, int32_t x, int32_t y) noexcep
 		auto linesz = state.font_collection.line_height(state, base_data.data.button.font_handle);
 		if(linesz == 0.f)
 			return;
-		auto ycentered = (base_data.size.y - linesz) / 2;
+		auto ycentered = (base_data.size.y - linesz) / 2 + state.font_collection.visual_shift(state, base_data.data.button.font_handle);
 
 		for(auto& t : internal_layout.contents) {
 			render_text_chunk(

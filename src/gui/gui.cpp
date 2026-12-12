@@ -510,10 +510,10 @@ void map_button_element_base::render(sys::state& state, int32_t x, int32_t y) no
 		}
 	}
 
-	auto linesz = state.font_collection.line_height(state, base_data.data.button.font_handle);
+	auto linesz = state.font_collection.line_height(state, text_font());
 	if(linesz == 0.f)
 		return;
-	auto ycentered = (base_data.size.y - linesz) / 2;
+	auto ycentered = centred_text_top(state);
 
 	for(auto& t : internal_layout.contents) {
 		render_text_chunk(
@@ -521,7 +521,7 @@ void map_button_element_base::render(sys::state& state, int32_t x, int32_t y) no
 			t,
 			float(x) + t.x,
 			float(y + int32_t(ycentered)),
-			base_data.data.button.font_handle,
+			text_font(),
 			text_color,
 			cmod
 		);
