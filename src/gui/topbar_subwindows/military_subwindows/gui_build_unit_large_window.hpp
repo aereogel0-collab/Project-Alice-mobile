@@ -28,6 +28,16 @@ public:
 	std::vector<element_base*> navy_elements;
 	ui::units_build_listbox* units_listbox = nullptr;
 	ui::units_queue_listbox* units_queue = nullptr;
+	// templates mode (military tab -> Templates): the "Units Being Built" column shows the army templates and
+	// "Create template" sits beside Close
+	bool template_mode = false;
+	element_base* cancel_all = nullptr;
+	element_base* queue_count = nullptr;
+	element_base* close_button = nullptr;
+	dcon::gui_def_id close_def{};
+	element_base* templates_panel = nullptr;
+	element_base* create_template_button = nullptr;
+	void set_template_mode(sys::state& state, bool on);
 };
 
 class units_province_build_listbox;

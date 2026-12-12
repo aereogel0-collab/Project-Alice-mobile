@@ -10,6 +10,7 @@
 #include "economy.hpp"
 #include "game_scene.hpp"
 #include "gui_army_templates.hpp"
+#include "gui_build_unit_large_window.hpp"
 
 
 namespace ui {
@@ -660,6 +661,7 @@ public:
 		state.ui_state.unit_window_army->set_visible(state, false);
 		state.ui_state.unit_window_navy->set_visible(state, false);
 		state.ui_state.root->move_child_to_front(state.ui_state.build_unit_window);
+		static_cast<build_unit_large_window*>(state.ui_state.build_unit_window)->set_template_mode(state, false);
 		Cyto::Any payload = T{};
 		state.ui_state.build_unit_window->impl_set(state, payload);
 		state.ui_state.build_unit_window->set_visible(state, true);
@@ -921,44 +923,43 @@ std::unique_ptr<element_base> military_units_window<T>::make_child(sys::state& s
 		return nullptr;
 	}
 }
-// armies: a "Templates" button (army templates) beside "Build new army", in the first free spot around it
+// armies: a "Templates" button right under "Build new army": the Build Army window with the templates
+class build_from_template_button : public button_element_base {
+public:
+	void on_reset_text(sys::state& state) noexcept override {
+		button_element_base::on_reset_text(state);
+		set_button_text(state, text::produce_simple_string(state, "vanilla_template_button"));
+	}
+	void on_update(sys::state& state) noexcept override {
+		disabled = state.world.nation_get_disarmed_until(state.local_player_nation) && state.current_date < state.world.nation_get_disarmed_until(state.local_player_nation);
+	}
+	void button_action(sys::state& state) noexcept override {
+		state.ui_state.unit_window_army->set_visible(state, false);
+		state.ui_state.unit_window_navy->set_visible(state, false);
+		state.ui_state.root->move_child_to_front(state.ui_state.build_unit_window);
+		static_cast<build_unit_large_window*>(state.ui_state.build_unit_window)->set_template_mode(state, true);
+		Cyto::Any payload = dcon::army_id{};
+		state.ui_state.build_unit_window->impl_set(state, payload);
+		state.ui_state.build_unit_window->set_visible(state, true);
+		state.ui_state.build_unit_window->impl_on_update(state);
+	}
+	tooltip_behavior has_tooltip(sys::state& state) noexcept override {
+		return tooltip_behavior::variable_tooltip;
+	}
+	void update_tooltip(sys::state& state, int32_t x, int32_t y, text::columnar_layout& contents) noexcept override {
+		text::add_line(state, contents, "vanilla_template_button_tip");
+	}
+};
+
 template<class T>
 void military_units_window<T>::on_create(sys::state& state) noexcept {
 	window_element_base::on_create(state);
 	if constexpr(std::is_same_v<T, dcon::army_id>) {
 		if(!build_new_button || !build_new_def)
 			return;
-		auto button = make_element_by_type<army_templates_open_button>(state, build_new_def);
+		auto button = make_element_by_type<build_from_template_button>(state, build_new_def);
 		auto const b = build_new_button->base_data;
-		int32_t const w = b.size.x;
-		int32_t const h = b.size.y;
-		auto overlaps = [&](int32_t x, int32_t y) {
-			if(x < 0 || y < 0 || x + w > base_data.size.x || y + h > base_data.size.y)
-				return true;
-			for(auto& c : children) {
-				if(c.get() == build_new_button || !c->is_visible())
-					continue;
-				auto const& d = c->base_data;
-				if(int32_t(d.size.x) * int32_t(d.size.y) * 2 > int32_t(base_data.size.x) * int32_t(base_data.size.y))
-					continue; // a background
-				if(x < d.position.x + d.size.x && d.position.x < x + w && y < d.position.y + d.size.y && d.position.y < y + h)
-					return true;
-			}
-			return false;
-		};
-		xy_pair const candidates[] = {
-			xy_pair{ int16_t(b.position.x - w - 4), b.position.y },
-			xy_pair{ int16_t(b.position.x + w + 4), b.position.y },
-			xy_pair{ b.position.x, int16_t(b.position.y - h - 2) },
-			xy_pair{ b.position.x, int16_t(b.position.y + h + 2) },
-		};
-		button->base_data.position = candidates[0];
-		for(auto const& c : candidates) {
-			if(!overlaps(c.x, c.y)) {
-				button->base_data.position = c;
-				break;
-			}
-		}
+		button->base_data.position = xy_pair{ b.position.x, int16_t(b.position.y + b.size.y + 2) };
 		button->set_button_text(state, text::produce_simple_string(state, "vanilla_template_button"));
 		add_child_to_front(std::move(button));
 	}

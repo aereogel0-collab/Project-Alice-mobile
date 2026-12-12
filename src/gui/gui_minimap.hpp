@@ -975,7 +975,8 @@ public:
 		} else if(name == "menu_button") {
 			return make_element_by_type<minimap_menu_button>(state, id);
 		} else if(name == "button_macro") {
-			return make_element_by_type<minimap_macro_builder_button>(state, id);
+			// army templates live in the military tab (Templates, under Build new army)
+			return make_element_by_type<invisible_element>(state, id);
 		} else if(name == "button_console") {
 			return make_element_by_type<minimap_console_button>(state, id);
 		} else if(name == "button_goto") {

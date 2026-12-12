@@ -7804,4 +7804,44 @@ guiTypes = {
 			buttonFont = "vic_18_black"
 		}
 	}
+
+	# Build Army window opened from the military tab's "Templates": replaces "Units Being Built" with the templates
+	windowType = {
+		name = "alice_template_build_panel"
+		position = { 0 0 }
+		size = { 300 600 }
+		moveable = 0
+		Orientation = "UPPER_LEFT"
+		instantTextBoxType = {
+			name = "header"
+			position = { 0 0 }
+			font = "vic_22"
+			maxsize = { 300 24 }
+			format = left
+		}
+		instantTextBoxType = {
+			name = "row_text"
+			position = { 0 0 }
+			font = "vic_18"
+			maxsize = { 280 20 }
+			format = left
+		}
+		instantTextBoxType = {
+			name = "dark_text"
+			position = { 0 0 }
+			font = "vic_18_black"
+			maxsize = { 280 20 }
+			format = centre
+		}
+		guiButtonType = {
+			name = "prev"
+			position = { 0 0 }
+			quadTextureSprite = "GFX_slider_left"
+		}
+		guiButtonType = {
+			name = "next"
+			position = { 0 0 }
+			quadTextureSprite = "GFX_slider_right"
+		}
+	}
 }

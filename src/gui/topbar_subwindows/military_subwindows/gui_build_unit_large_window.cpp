@@ -8,6 +8,7 @@
 #include "gui_listbox_templates.hpp"
 #include "gui_templates.hpp"
 #include "construction.hpp"
+#include "gui_army_templates.hpp"
 
 namespace ui {
 
@@ -757,11 +758,60 @@ public:
 void build_unit_large_window::on_create(sys::state& state) noexcept {
 	window_element_base::on_create(state);
 	set_visible(state, false);
+
+	// templates mode: a panel over the "Units Being Built" column (its header and its list)
+	auto it = state.ui_state.defs_by_name.find(state.lookup_key("alice_template_build_panel"));
+	if(it != state.ui_state.defs_by_name.end() && units_queue) {
+		auto const& q = units_queue->base_data;
+		int32_t x0 = q.position.x;
+		int32_t x1 = q.position.x + q.size.x;
+		int32_t y0 = q.position.y;
+		int32_t const y1 = q.position.y + q.size.y;
+		for(auto* e : { cancel_all, queue_count }) {
+			if(!e)
+				continue;
+			x0 = std::min(x0, int32_t(e->base_data.position.x));
+			x1 = std::max(x1, int32_t(e->base_data.position.x + e->base_data.size.x));
+			y0 = std::min(y0, int32_t(e->base_data.position.y) - 4);
+		}
+		auto panel = make_element_by_type<template_build_panel>(state, it->second.definition);
+		panel->base_data.position = xy_pair{ int16_t(x0), int16_t(y0) };
+		panel->base_data.size = xy_pair{ int16_t(x1 - x0), int16_t(y1 - y0) };
+		panel->header_height = int16_t(std::max(26, q.position.y - y0 - 2));
+		panel->build(state);
+		panel->set_visible(state, false);
+		templates_panel = panel.get();
+		add_child_to_front(std::move(panel));
+	}
+	if(close_button && close_def) {
+		auto button = make_element_by_type<template_build_create_button>(state, close_def);
+		auto const& c = close_button->base_data;
+		int32_t x = c.position.x + c.size.x + 8;
+		if(x + c.size.x > base_data.size.x)
+			x = c.position.x - c.size.x - 8;
+		button->base_data.position = xy_pair{ int16_t(x), c.position.y };
+		button->set_button_text(state, text::produce_simple_string(state, "vanilla_template_create"));
+		button->set_visible(state, false);
+		create_template_button = button.get();
+		add_child_to_front(std::move(button));
+	}
+}
+
+void build_unit_large_window::set_template_mode(sys::state& state, bool on) {
+	template_mode = on;
+	if(on)
+		army_templates_load(state);
+	if(templates_panel)
+		templates_panel->set_visible(state, on);
+	if(create_template_button)
+		create_template_button->set_visible(state, on);
 }
 
 std::unique_ptr<element_base> build_unit_large_window::make_child(sys::state& state, std::string_view name, dcon::gui_def_id id) noexcept {
 	if(name == "cancel_all_units") {
-		return make_element_by_type<cancel_all_units_button>(state, id);
+		auto ptr = make_element_by_type<cancel_all_units_button>(state, id);
+		cancel_all = ptr.get();
+		return ptr;
 	} else if(name == "build_army_label") {
 		auto ptr = make_element_by_type<simple_text_element_base>(state, id);
 		army_elements.push_back(ptr.get());
@@ -771,7 +821,10 @@ std::unique_ptr<element_base> build_unit_large_window::make_child(sys::state& st
 		navy_elements.push_back(ptr.get());
 		return ptr;
 	} else if(name == "close") {
-		return make_element_by_type<build_unit_close_button>(state, id);
+		auto ptr = make_element_by_type<build_unit_close_button>(state, id);
+		close_button = ptr.get();
+		close_def = id;
+		return ptr;
 	} else if(name == "list") {
 		auto ptr = make_element_by_type<units_build_listbox>(state, id);
 		units_listbox = ptr.get();
@@ -786,6 +839,7 @@ std::unique_ptr<element_base> build_unit_large_window::make_child(sys::state& st
 		{
 			auto ptr = make_element_by_type<land_unit_under_construction_count>(state, id);
 			army_elements.push_back(ptr.get());
+			queue_count = ptr.get();
 			add_child_to_back(std::move(ptr));
 		}
 		{
