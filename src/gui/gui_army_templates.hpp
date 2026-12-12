@@ -744,18 +744,138 @@ public:
 	}
 };
 
+// the template being made: units tapped in the Build Army list while in templates mode
+inline std::array<uint8_t, sys::macro_builder_template::max_types> army_template_draft{};
+inline std::string army_template_build_status;
+
+inline int32_t army_template_draft_total() {
+	int32_t total = 0;
+	for(auto a : army_template_draft)
+		total += a;
+	return total;
+}
+
+inline void army_template_draft_add(sys::state& state, dcon::unit_type_id utid) {
+	if(!utid || utid.index() >= int32_t(army_template_draft.size()))
+		return;
+	if(!state.military_definitions.unit_base_definitions[utid].is_land)
+		return;
+	auto& v = army_template_draft[size_t(utid.index())];
+	if(v < 99)
+		++v;
+	army_template_build_status.clear();
+}
+
+// the draft's unit types, in order, with their counts
+inline std::vector<std::pair<dcon::unit_type_id, int32_t>> army_template_draft_lines() {
+	std::vector<std::pair<dcon::unit_type_id, int32_t>> result;
+	for(size_t i = 0; i < army_template_draft.size(); ++i) {
+		if(army_template_draft[i] > 0)
+			result.emplace_back(dcon::unit_type_id{ dcon::unit_type_id::value_base_t(i) }, int32_t(army_template_draft[i]));
+	}
+	return result;
+}
+
 class template_build_header : public custom_flags_text {
 public:
+	bool saved_list = false; // false: "New template", true: "Templates  N"
 	void on_update(sys::state& state) noexcept override {
-		set_text(state, text::produce_simple_string(state, "vanilla_template_list") + "   " + std::to_string(state.ui_state.templates.size()));
+		if(saved_list)
+			set_text(state, text::produce_simple_string(state, "vanilla_template_list") + "   " + std::to_string(state.ui_state.templates.size()));
+		else
+			set_text(state, text::produce_simple_string(state, "vanilla_template_new_title") + "   " + std::to_string(army_template_draft_total()));
+	}
+};
+
+// one line of the draft ("3 Infantry"): tap to take one away
+class template_draft_line : public element_base {
+public:
+	int32_t slot = 0;
+	int32_t slots = 1;
+	custom_flags_text* label = nullptr;
+	void on_update(sys::state& state) noexcept override {
+		auto lines = army_template_draft_lines();
+		if(!label)
+			return;
+		if(slot >= int32_t(lines.size())) {
+			label->set_text(state, "");
+			return;
+		}
+		if(slot == slots - 1 && int32_t(lines.size()) > slots) { // last line: the rest
+			int32_t more = 0;
+			for(size_t i = size_t(slot); i < lines.size(); ++i)
+				more += lines[i].second;
+			text::substitution_map m;
+			text::add_to_substitution_map(m, text::variable_type::x, int64_t(more));
+			label->set_text(state, text::resolve_string_substitution(state, "vanilla_template_more_units", m));
+			return;
+		}
+		auto const& l = lines[size_t(slot)];
+		label->set_text(state, std::to_string(l.second) + " " + text::produce_simple_string(state, state.military_definitions.unit_base_definitions[l.first].name));
+	}
+	bool active() const {
+		return slot < int32_t(army_template_draft_lines().size());
+	}
+	void render(sys::state& state, int32_t x, int32_t y) noexcept override {
+		if(!active())
+			return;
+		custom_release_fill(state, float(x), float(y), float(base_data.size.x), float(base_data.size.y), 0x3C3222u);
+		custom_release_frame(state, float(x), float(y), float(base_data.size.x), float(base_data.size.y), 1.0f, 0.62f, 0.52f, 0.30f);
+	}
+	message_result test_mouse(sys::state& state, int32_t x, int32_t y, mouse_probe_type type) noexcept override {
+		if(!active())
+			return message_result::unseen;
+		return (type == mouse_probe_type::click || type == mouse_probe_type::tooltip) ? message_result::consumed : message_result::unseen;
+	}
+	message_result on_lbutton_down(sys::state& state, int32_t x, int32_t y, sys::key_modifiers mods) noexcept override {
+		auto lines = army_template_draft_lines();
+		if(slot >= int32_t(lines.size()))
+			return message_result::unseen;
+		custom_release_click_sound(state);
+		auto& v = army_template_draft[size_t(lines[size_t(slot)].first.index())];
+		if(v > 0)
+			--v;
+		army_template_build_status.clear();
+		if(parent)
+			parent->impl_on_update(state);
+		return message_result::consumed;
+	}
+	tooltip_behavior has_tooltip(sys::state& state) noexcept override {
+		return active() ? tooltip_behavior::variable_tooltip : tooltip_behavior::no_tooltip;
+	}
+	void update_tooltip(sys::state& state, int32_t x, int32_t y, text::columnar_layout& contents) noexcept override {
+		text::add_line(state, contents, "vanilla_template_draft_tip");
+	}
+};
+
+// the X on the "New template" bar: empties the draft
+class template_draft_clear_button : public button_element_base {
+public:
+	void on_update(sys::state& state) noexcept override {
+		disabled = army_template_draft_total() == 0;
+	}
+	void button_action(sys::state& state) noexcept override {
+		army_template_draft.fill(0);
+		army_template_build_status.clear();
+		if(parent)
+			parent->impl_on_update(state);
+	}
+	tooltip_behavior has_tooltip(sys::state& state) noexcept override {
+		return tooltip_behavior::variable_tooltip;
+	}
+	void update_tooltip(sys::state& state, int32_t x, int32_t y, text::columnar_layout& contents) noexcept override {
+		text::add_line(state, contents, "vanilla_template_clear_tip");
 	}
 };
 
 class template_build_footer : public simple_text_element_base { // dark text on the light list background
 public:
-	std::string* status = nullptr;
-	int32_t line = 0; // 0: where units gather, 1: last result or hint
+	int32_t line = 0; // 0: where units gather, 1: last result or hint; 2: the empty-draft hint
 	void on_update(sys::state& state) noexcept override {
+		if(line == 2) {
+			set_text(state, army_template_draft_total() == 0 ? text::produce_simple_string(state, "vanilla_template_draft_hint") : std::string{});
+			return;
+		}
 		if(line == 0) {
 			auto p = army_templates_gather_province(state);
 			if(!p) {
@@ -765,8 +885,8 @@ public:
 			text::substitution_map m;
 			text::add_to_substitution_map(m, text::variable_type::x, p);
 			set_text(state, text::resolve_string_substitution(state, "vanilla_template_gather_short", m));
-		} else if(status && !status->empty()) {
-			set_text(state, *status);
+		} else if(!army_template_build_status.empty()) {
+			set_text(state, army_template_build_status);
 		} else {
 			set_text(state, text::produce_simple_string(state, state.ui_state.templates.empty() ? "vanilla_template_none_yet_build" : "vanilla_template_tap_hint"));
 		}
@@ -792,6 +912,8 @@ public:
 	}
 };
 
+// Build Army window, templates mode: covers the "Units Being Built" column. Top: the new template (the units tapped
+// on the left); below: the saved templates (tap one to train it, hold to edit it); bottom: where units gather.
 class template_build_panel : public window_element_base {
 public:
 	dcon::gui_def_id header_def{};
@@ -799,10 +921,12 @@ public:
 	dcon::gui_def_id dark_def{};
 	dcon::gui_def_id prev_def{};
 	dcon::gui_def_id next_def{};
+	dcon::gui_def_id clear_def{}; // the window's own "cancel all" X
 	int32_t first = 0;
 	int32_t rows = 1;
-	std::string status;
 	int16_t header_height = 28;
+	int16_t list_header_y = 0;
+	static constexpr int32_t draft_lines = 4;
 
 	std::unique_ptr<element_base> make_child(sys::state& state, std::string_view name, dcon::gui_def_id id) noexcept override {
 		if(name == "header")
@@ -817,35 +941,75 @@ public:
 			next_def = id;
 		return make_element_by_type<invisible_element>(state, id);
 	}
-	// called once its place and size are known (the "Units Being Built" column of the Build Army window)
+	// called once its place and size are known
 	void build(sys::state& state) {
 		int16_t const w = base_data.size.x;
 		int16_t const h = base_data.size.y;
+		// "New template" bar and its lines
 		if(header_def) {
 			auto ht = make_element_by_type<template_build_header>(state, header_def);
-			ht->base_data.position = xy_pair{ 12, 3 };
+			ht->saved_list = false;
+			ht->base_data.position = xy_pair{ 12, int16_t((header_height - 24) / 2) };
+			ht->base_data.size = xy_pair{ int16_t(w - 60), 24 };
+			add_child_to_front(std::move(ht));
+		}
+		if(clear_def) {
+			auto x = make_element_by_type<template_draft_clear_button>(state, clear_def);
+			x->base_data.position = xy_pair{ int16_t(w - x->base_data.size.x - 6), int16_t(std::max(0, (header_height - x->base_data.size.y) / 2)) };
+			add_child_to_front(std::move(x));
+		}
+		int16_t const line_h = 24;
+		int16_t y = int16_t(header_height + 4);
+		if(dark_def) {
+			auto hint = make_element_by_type<template_build_footer>(state, dark_def);
+			hint->line = 2;
+			hint->base_data.position = xy_pair{ 8, int16_t(y + 30) };
+			hint->base_data.size = xy_pair{ int16_t(w - 16), 20 };
+			add_child_to_front(std::move(hint));
+		}
+		for(int32_t i = 0; i < draft_lines; ++i) {
+			auto line = std::make_unique<template_draft_line>();
+			line->slot = i;
+			line->slots = draft_lines;
+			line->base_data.position = xy_pair{ 6, y };
+			line->base_data.size = xy_pair{ int16_t(w - 12), line_h };
+			auto* l = line.get();
+			add_child_to_front(std::move(line));
+			if(row_def) {
+				auto t = custom_flags_make_text(state, row_def, 14, int16_t(y + 2), int16_t(w - 28), 20);
+				l->label = t.get();
+				add_child_to_front(std::move(t));
+			}
+			y = int16_t(y + line_h + 2);
+		}
+		// "Templates" bar and the saved templates
+		list_header_y = int16_t(y + 4);
+		if(header_def) {
+			auto ht = make_element_by_type<template_build_header>(state, header_def);
+			ht->saved_list = true;
+			ht->base_data.position = xy_pair{ 12, int16_t(list_header_y + (header_height - 24) / 2) };
 			ht->base_data.size = xy_pair{ int16_t(w - 24), 24 };
 			add_child_to_front(std::move(ht));
 		}
 		int16_t const footer = 76;
 		int16_t const row_h = 46;
-		int16_t const top = int16_t(header_height + 8);
+		int16_t const top = int16_t(list_header_y + header_height + 6);
 		rows = std::max(1, (h - top - footer) / (row_h + 4));
 		for(int32_t i = 0; i < rows; ++i) {
-			int16_t const y = int16_t(top + i * (row_h + 4));
+			int16_t const ry = int16_t(top + i * (row_h + 4));
 			auto row = std::make_unique<template_build_row>();
 			row->slot = i;
 			row->first = &first;
-			row->status = &status;
-			row->base_data.position = xy_pair{ 6, y };
+			row->status = &army_template_build_status;
+			row->base_data.position = xy_pair{ 6, ry };
 			row->base_data.size = xy_pair{ int16_t(w - 12), row_h };
 			auto* r = row.get();
 			add_child_to_front(std::move(row));
 			if(row_def) {
-				auto n = custom_flags_make_text(state, row_def, 14, int16_t(y + 3), int16_t(w - 28), 20);
+				auto n = custom_flags_make_text(state, row_def, 14, int16_t(ry + 3), int16_t(w - 28), 20);
 				r->name = n.get();
 				add_child_to_front(std::move(n));
-				auto u = custom_flags_make_text(state, row_def, 14, int16_t(y + 23), int16_t(w - 28), 20);
+				auto u = custom_flags_make_text(state, row_def, 14, int16_t(ry + 23), int16_t(w - 28), 20);
 				r->units = u.get();
 				add_child_to_front(std::move(u));
 			}
@@ -871,7 +1035,6 @@ public:
 			for(int32_t line = 0; line < 2; ++line) {
 				auto f = make_element_by_type<template_build_footer>(state, dark_def);
 				f->line = line;
-				f->status = &status;
 				f->base_data.position = xy_pair{ 8, int16_t(fy + 24 + line * 24) };
 				f->base_data.size = xy_pair{ int16_t(w - 16), 20 };
 				add_child_to_front(std::move(f));
@@ -879,9 +1042,10 @@ public:
 		}
 	}
 	void render(sys::state& state, int32_t x, int32_t y) noexcept override {
-		// list background and header bar, close to the Build Army window's own colours
+		// list background and header bars, close to the Build Army window's own colours
 		custom_release_fill(state, float(x), float(y), float(base_data.size.x), float(base_data.size.y), 0xD8D3CAu);
 		custom_release_fill(state, float(x), float(y), float(base_data.size.x), float(header_height), 0x4E1C2Cu);
+		custom_release_fill(state, float(x), float(y + list_header_y), float(base_data.size.x), float(header_height), 0x4E1C2Cu);
 		custom_release_frame(state, float(x), float(y), float(base_data.size.x), float(base_data.size.y), 1.0f, 0.55f, 0.47f, 0.32f);
 		window_element_base::render(state, x, y);
 	}
@@ -890,22 +1054,40 @@ public:
 	}
 };
 
-// Build Army window, templates mode: "Create template" beside Close
-class template_build_create_button : public button_element_base {
+// Build Army window, templates mode: "Save template" beside Close keeps the units tapped so far as a new template
+class template_build_save_button : public button_element_base {
 public:
 	void on_reset_text(sys::state& state) noexcept override {
 		button_element_base::on_reset_text(state);
-		set_button_text(state, text::produce_simple_string(state, "vanilla_template_create"));
+		set_button_text(state, text::produce_simple_string(state, "vanilla_template_save"));
+	}
+	void on_update(sys::state& state) noexcept override {
+		disabled = army_template_draft_total() == 0 || state.ui_state.templates.size() >= 1024;
 	}
 	void button_action(sys::state& state) noexcept override {
-		army_templates_new(state);
-		open_army_templates(state);
+		if(army_template_draft_total() == 0)
+			return;
+		army_templates_load(state);
+		sys::macro_builder_template t{};
+		std::memset(&t, 0, sizeof(t));
+		t.source = state.local_player_nation;
+		auto name = text::produce_simple_string(state, "vanilla_template_default_name") + " " + std::to_string(state.ui_state.templates.size() + 1);
+		std::memcpy(t.name, name.data(), std::min(name.size(), sizeof(t.name) - 1));
+		for(size_t i = 0; i < army_template_draft.size() && i < sys::macro_builder_template::max_types; ++i)
+			t.amounts[i] = army_template_draft[i];
+		state.ui_state.templates.push_back(t);
+		army_templates_save(state);
+		army_template_draft.fill(0);
+		text::substitution_map m;
+		text::add_to_substitution_map(m, text::variable_type::x, std::string_view{ name });
+		army_template_build_status = text::resolve_string_substitution(state, "vanilla_template_saved", m);
+		army_templates_refresh(state);
 	}
 	tooltip_behavior has_tooltip(sys::state& state) noexcept override {
 		return tooltip_behavior::variable_tooltip;
 	}
 	void update_tooltip(sys::state& state, int32_t x, int32_t y, text::columnar_layout& contents) noexcept override {
-		text::add_line(state, contents, "vanilla_template_create_tip");
+		text::add_line(state, contents, "vanilla_template_save_tip");
 	}
 };
 

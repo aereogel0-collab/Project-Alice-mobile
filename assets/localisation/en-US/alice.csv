@@ -2322,7 +2322,7 @@ vanilla_budget_balance_tip;Sets taxes and spending the way the AI would for your
 vanilla_budget_how_it_works;Each spending slider is the share of your treasury spent every day. If they add up to more than you have, everything is paid at a lower level; no loan is taken unless you take one here.
 vanilla_time_played;Time played: $x$ h $y$ min
 vanilla_template_button;Templates
-vanilla_template_button_tip;Build Army with your army templates: tap a template to train all of its units.
+vanilla_template_button_tip;Make army templates: tap units to add them, save the template, then tap it to train all its units.
 vanilla_template_title;Army templates
 vanilla_template_hint;Pick a template, set how many of each unit, then train it.
 vanilla_template_list;Templates
@@ -2347,7 +2347,15 @@ vanilla_template_nothing_missing;Nothing to train: the army already matches this
 vanilla_template_empty;(no units yet: hold to edit)
 vanilla_template_row_tip;Tap: train every unit of this template. Hold: edit it (name, units, delete).
 vanilla_template_gather_short;New units gather in $x$
-vanilla_template_none_yet_build;No templates yet: tap Create template.
+vanilla_template_none_yet_build;No templates yet: add units above and tap Save template.
 vanilla_template_tap_hint;Tap a template to train it, hold to edit it.
 vanilla_template_create;Create template
 vanilla_template_create_tip;Make a new template: its name and how many of each unit.
+vanilla_template_new_title;New template
+vanilla_template_more_units;and $x$ more
+vanilla_template_draft_tip;Tap to take one of these units out of the new template.
+vanilla_template_clear_tip;Empty the new template.
+vanilla_template_draft_hint;Tap units on the left to add them here.
+vanilla_template_save;Save template
+vanilla_template_save_tip;Keeps the units of the new template as a template: tap it in the list to train them all.
+vanilla_template_saved;Saved as $x$: tap it to train it, hold it to rename it.

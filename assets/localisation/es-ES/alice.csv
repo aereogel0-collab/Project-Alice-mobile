@@ -1304,7 +1304,7 @@ vanilla_budget_balance_tip;Pone impuestos y gastos como lo haría la IA para tu 
 vanilla_budget_how_it_works;Cada barra de gasto es la parte del tesoro que se gasta cada día. Si suman más de lo que tienes, todo se paga a un nivel menor; no se pide ningún préstamo salvo que lo pidas aquí.
 vanilla_time_played;Tiempo jugado: $x$ h $y$ min
 vanilla_template_button;Plantillas
-vanilla_template_button_tip;Reclutar con tus plantillas de ejército: toca una plantilla para reclutar todas sus unidades.
+vanilla_template_button_tip;Crea plantillas de ejército: toca unidades para añadirlas, guarda la plantilla y tócala para reclutar todas sus unidades.
 vanilla_template_title;Plantillas de ejército
 vanilla_template_hint;Elige una plantilla, pon cuántas unidades de cada tipo y recluta.
 vanilla_template_list;Plantillas
@@ -1329,7 +1329,15 @@ vanilla_template_nothing_missing;Nada que reclutar: el ejército ya coincide con
 vanilla_template_empty;(sin unidades: mantén pulsado para editar)
 vanilla_template_row_tip;Toca: recluta todas las unidades de la plantilla. Mantén pulsado: edítala (nombre, unidades, borrar).
 vanilla_template_gather_short;Las nuevas unidades se reúnen en $x$
-vanilla_template_none_yet_build;Aún no hay plantillas: toca Crear plantilla.
+vanilla_template_none_yet_build;Aún no hay plantillas: añade unidades arriba y toca Guardar plantilla.
 vanilla_template_tap_hint;Toca una plantilla para reclutarla, mantén pulsado para editarla.
 vanilla_template_create;Crear plantilla
 vanilla_template_create_tip;Crea una plantilla nueva: su nombre y cuántas unidades de cada tipo.
+vanilla_template_new_title;Nueva plantilla
+vanilla_template_more_units;y $x$ más
+vanilla_template_draft_tip;Toca para quitar una de estas unidades de la nueva plantilla.
+vanilla_template_clear_tip;Vacía la nueva plantilla.
+vanilla_template_draft_hint;Toca unidades a la izquierda para añadirlas aquí.
+vanilla_template_save;Guardar plantilla
+vanilla_template_save_tip;Guarda las unidades de la nueva plantilla: tócala en la lista para reclutarlas todas.
+vanilla_template_saved;Guardada como $x$: tócala para reclutarla, mantén pulsado para renombrarla.

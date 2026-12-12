@@ -65,6 +65,9 @@ public:
 	}
 };
 
+// true when this element is inside the Build Army window and it is in templates mode
+bool in_template_build_mode(sys::state& state, element_base const* e);
+
 class unit_build_button : public tinted_button_element_base {
 public:
 	bool is_navy = false;
@@ -87,6 +90,11 @@ public:
 		buildable_unit_entry_info info = retrieve<buildable_unit_entry_info>(state, parent);
 		dcon::unit_type_id utid = info.utid ? info.utid : retrieve<dcon::unit_type_id>(state, parent);
 		dcon::province_id p = retrieve<dcon::province_id>(state, parent);
+		if(!is_navy && in_template_build_mode(state, this)) { // a unit for the new template, nothing is built
+			army_template_draft_add(state, utid);
+			state.ui_state.build_unit_window->impl_on_update(state);
+			return;
+		}
 		if(is_navy) {
 			if(command::can_start_naval_unit_construction(state, n, p, utid)) {
 				command::start_naval_unit_construction(state, n, p, utid);
@@ -123,6 +131,11 @@ public:
 	void button_action(sys::state& state) noexcept override {
 		dcon::unit_type_id utid = retrieve<dcon::unit_type_id>(state, parent);
 		dcon::modifier_id con = retrieve<dcon::modifier_id>(state, parent);
+		if(!is_navy && in_template_build_mode(state, this)) { // a unit for the new template, nothing is built
+			army_template_draft_add(state, utid);
+			state.ui_state.build_unit_window->impl_on_update(state);
+			return;
+		}
 		for(auto po : state.world.nation_get_province_ownership_as_nation(state.local_player_nation)) {
 			auto p = po.get_province();
 			if(state.world.province_get_continent(p) == con) {
@@ -775,6 +788,7 @@ void build_unit_large_window::on_create(sys::state& state) noexcept {
 			y0 = std::min(y0, int32_t(e->base_data.position.y) - 4);
 		}
 		auto panel = make_element_by_type<template_build_panel>(state, it->second.definition);
+		panel->clear_def = cancel_all_def;
 		panel->base_data.position = xy_pair{ int16_t(x0), int16_t(y0) };
 		panel->base_data.size = xy_pair{ int16_t(x1 - x0), int16_t(y1 - y0) };
 		panel->header_height = int16_t(std::max(26, q.position.y - y0 - 2));
@@ -784,21 +798,33 @@ void build_unit_large_window::on_create(sys::state& state) noexcept {
 		add_child_to_front(std::move(panel));
 	}
 	if(close_button && close_def) {
-		auto button = make_element_by_type<template_build_create_button>(state, close_def);
+		auto button = make_element_by_type<template_build_save_button>(state, close_def);
 		auto const& c = close_button->base_data;
 		int32_t x = c.position.x + c.size.x + 8;
 		if(x + c.size.x > base_data.size.x)
 			x = c.position.x - c.size.x - 8;
 		button->base_data.position = xy_pair{ int16_t(x), c.position.y };
-		button->set_button_text(state, text::produce_simple_string(state, "vanilla_template_create"));
+		button->set_button_text(state, text::produce_simple_string(state, "vanilla_template_save"));
 		button->set_visible(state, false);
 		create_template_button = button.get();
 		add_child_to_front(std::move(button));
 	}
 }
 
+bool in_template_build_mode(sys::state& state, element_base const* e) {
+	auto* w = state.ui_state.build_unit_window;
+	if(!w || !static_cast<build_unit_large_window*>(w)->template_mode)
+		return false;
+	for(auto const* p = e; p; p = p->parent) {
+		if(p == w)
+			return true;
+	}
+	return false;
+}
+
 void build_unit_large_window::set_template_mode(sys::state& state, bool on) {
 	template_mode = on;
+	army_template_build_status.clear();
 	if(on)
 		army_templates_load(state);
 	if(templates_panel)
@@ -811,6 +837,7 @@ std::unique_ptr<element_base> build_unit_large_window::make_child(sys::state& st
 	if(name == "cancel_all_units") {
 		auto ptr = make_element_by_type<cancel_all_units_button>(state, id);
 		cancel_all = ptr.get();
+		cancel_all_def = id;
 		return ptr;
 	} else if(name == "build_army_label") {
 		auto ptr = make_element_by_type<simple_text_element_base>(state, id);

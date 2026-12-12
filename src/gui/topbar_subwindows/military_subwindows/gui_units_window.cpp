@@ -923,7 +923,7 @@ std::unique_ptr<element_base> military_units_window<T>::make_child(sys::state& s
 		return nullptr;
 	}
 }
-// armies: a "Templates" button right under "Build new army": the Build Army window with the templates
+// armies: a "Templates" button right of "Build new army": the Build Army window with the templates
 class build_from_template_button : public button_element_base {
 public:
 	void on_reset_text(sys::state& state) noexcept override {
@@ -959,7 +959,7 @@ void military_units_window<T>::on_create(sys::state& state) noexcept {
 			return;
 		auto button = make_element_by_type<build_from_template_button>(state, build_new_def);
 		auto const b = build_new_button->base_data;
-		button->base_data.position = xy_pair{ b.position.x, int16_t(b.position.y + b.size.y + 2) };
+		button->base_data.position = xy_pair{ int16_t(b.position.x + b.size.x + 4), b.position.y }; // right of "Build new army"
 		button->set_button_text(state, text::produce_simple_string(state, "vanilla_template_button"));
 		add_child_to_front(std::move(button));
 	}

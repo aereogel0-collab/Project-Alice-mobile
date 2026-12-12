@@ -28,10 +28,11 @@ public:
 	std::vector<element_base*> navy_elements;
 	ui::units_build_listbox* units_listbox = nullptr;
 	ui::units_queue_listbox* units_queue = nullptr;
-	// templates mode (military tab -> Templates): the "Units Being Built" column shows the army templates and
-	// "Create template" sits beside Close
+	// templates mode (military tab -> Templates): units tapped in the list go into a new template instead of being
+	// built; the "Units Being Built" column shows it and the saved templates; "Save template" sits beside Close
 	bool template_mode = false;
 	element_base* cancel_all = nullptr;
+	dcon::gui_def_id cancel_all_def{};
 	element_base* queue_count = nullptr;
 	element_base* close_button = nullptr;
 	dcon::gui_def_id close_def{};

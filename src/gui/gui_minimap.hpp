@@ -951,7 +951,30 @@ class minimap_container_window : public window_element_base {
 	minimap_open_message_log_button* open_btn = nullptr;
 	bool expand_mapmodes = false;
 	std::array<minimap_mapmode_button*, 49> mapmode_buttons = {};
+	element_base* macro_slot = nullptr; // the removed macro builder button: the buttons under it move up
 public:
+	void on_create(sys::state& state) noexcept override {
+		window_element_base::on_create(state);
+		if(!macro_slot)
+			return;
+		auto const gap_x = macro_slot->base_data.position.x;
+		auto const gap_y = macro_slot->base_data.position.y;
+		// the button right under the gap (same column) gives the row height
+		int32_t step = 0;
+		for(auto& c : children) {
+			if(c.get() == macro_slot || c->base_data.position.x != gap_x || c->base_data.position.y <= gap_y)
+				continue;
+			int32_t d = c->base_data.position.y - gap_y;
+			if(step == 0 || d < step)
+				step = d;
+		}
+		if(step <= 0 || step > 60)
+			return;
+		for(auto& c : children) {
+			if(c.get() != macro_slot && c->base_data.position.x == gap_x && c->base_data.position.y > gap_y)
+				c->base_data.position.y = int16_t(c->base_data.position.y - step);
+		}
+	}
 	std::unique_ptr<element_base> make_child(sys::state& state, std::string_view name, dcon::gui_def_id id) noexcept override {
 		if(name == "messagelog_window") {
 			auto ptr = make_element_by_type<message_log_window>(state, id);
@@ -975,8 +998,10 @@ public:
 		} else if(name == "menu_button") {
 			return make_element_by_type<minimap_menu_button>(state, id);
 		} else if(name == "button_macro") {
-			// army templates live in the military tab (Templates, under Build new army)
-			return make_element_by_type<invisible_element>(state, id);
+			// army templates live in the military tab (Templates, beside Build new army)
+			auto ptr = make_element_by_type<invisible_element>(state, id);
+			macro_slot = ptr.get();
+			return ptr;
 		} else if(name == "button_console") {
 			return make_element_by_type<minimap_console_button>(state, id);
 		} else if(name == "button_goto") {
